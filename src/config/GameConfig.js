@@ -49,6 +49,18 @@ export const GameConfig = {
     // Clamp vertical look so the camera never flips.
     MAX_LOOK_PITCH: Math.PI * 0.45,
 
+    // Gamepad: stick dead zone (fraction of full tilt) and how far an analog
+    // trigger must travel to count as pressed.
+    GAMEPAD_DEADZONE: 0.15,
+    GAMEPAD_TRIGGER_THRESHOLD: 0.5,
+
+    // Right-stick look rate at full tilt (radians per second). The response
+    // is squared, so small tilts give fine aim and full tilt turns fast.
+    GAMEPAD_LOOK_SPEED_YAW: 3.2,
+    GAMEPAD_LOOK_SPEED_PITCH: 2.0,
+    // Look rate multiplier while aiming down sights.
+    GAMEPAD_ADS_LOOK_SCALE: 0.45,
+
     // Control schemes the game can switch between.
     VALID_CONTROL_TYPES: ["keyboard", "touch"],
   },

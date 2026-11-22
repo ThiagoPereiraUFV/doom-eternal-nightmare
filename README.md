@@ -131,6 +131,22 @@ npx http-server -p 8000
 | `X` | Bot command: Search & Clear |
 | `C` | Bot command: Hold Position |
 
+### Gamepad
+Detected automatically when connected (standard-mapping controllers: Xbox, PlayStation, most others). Works alongside keyboard/mouse.
+
+| Button | Action |
+|--------|--------|
+| Left stick | Move / drive the tank |
+| Right stick | Look / aim the turret |
+| `RT` / `LT` | Shoot / Aim Down Sights |
+| `L3` | Sprint (until you stop pushing forward) |
+| `X` | Reload |
+| `A` | Enter / exit vehicle |
+| `LB` / `RB` | Previous / Next Weapon |
+| D-pad `↑` / `←` / `↓` | Bot command: Follow / Search & Clear / Hold Position |
+| `Start` | Pause / resume |
+| Menus | `A` / `Start` confirm, `B` back, D-pad `←` `→` change difficulty |
+
 ### Mobile / Touch
 - **Left zone** — virtual joystick (move + strafe)
 - **Right zone** — swipe to look

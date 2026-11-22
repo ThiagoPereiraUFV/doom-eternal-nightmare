@@ -25,3 +25,6 @@ jobs:
 
       - name: Run lint
         run: yarn lint:ci
+
+      - name: Run tests
+        run: yarn test

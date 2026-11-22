@@ -10,6 +10,7 @@ import { ResourceManager } from "../managers/ResourceManager.js";
 import { EventManager } from "../managers/EventManager.js";
 import { InputManager } from "../input/InputManager.js";
 import { TouchInputManager } from "../input/TouchInputManager.js";
+import { GamepadInputManager } from "../input/GamepadInputManager.js";
 import { AudioSystem } from "../systems/AudioSystem.js";
 import { Renderer } from "../rendering/Renderer.js";
 import { MenuModelViewer } from "../rendering/MenuModelViewer.js";
@@ -41,6 +42,9 @@ export class Game {
     // Initialize systems
     this.inputManager = new InputManager(this.canvas, this.eventManager);
     this.touchInputManager = new TouchInputManager(this.eventManager);
+    // Additive to keyboard/touch: active whenever a gamepad is connected.
+    this.gamepadInputManager = new GamepadInputManager(this.eventManager);
+    this._gamepadSprint = false;
     this.renderer = new Renderer(
       this.canvas,
       this.weaponCanvas,
@@ -395,6 +399,16 @@ export class Game {
       if (button === "right") {
         this._isAiming = true;
         this._applyAimAssist();
+        this._syncCrosshair();
+      }
+    });
+
+    this.eventManager.on("gamepadbutton", (button) =>
+      this._onGamepadButton(button),
+    );
+    this.eventManager.on("gamepadbuttonup", (button) => {
+      if (button === "lt") {
+        this._isAiming = false;
         this._syncCrosshair();
       }
     });
@@ -1034,9 +1048,12 @@ export class Game {
     const prompt = document.getElementById("vehicle-prompt");
     prompt?.classList.toggle("visible", !!nearby);
     if (prompt && nearby) {
-      prompt.textContent = touch
-        ? `TAP 🛞 TO ENTER ${nearby.name}`
-        : `PRESS F TO ENTER ${nearby.name}`;
+      const action = touch
+        ? "TAP 🛞"
+        : this.gamepadInputManager.isConnected()
+          ? "PRESS A"
+          : "PRESS F";
+      prompt.textContent = `${action} TO ENTER ${nearby.name}`;
     }
 
     const button = document.getElementById("touch-vehicle");
@@ -1171,6 +1188,14 @@ export class Game {
       this.player.isSprinting = false;
     }
 
+    if (this.gamepadInputManager.isConnected()) {
+      ({ forward, strafe } = this._applyGamepadInput(
+        forward,
+        strafe,
+        deltaTime,
+      ));
+    }
+
     if (this.player.vehicle) {
       this._driveVehicle(forward, strafe, deltaTime);
     } else {
@@ -1182,7 +1207,8 @@ export class Game {
     if (weapon?.fireType === "auto") {
       const leftHeld = this.inputManager.isMouseButtonPressed("left");
       const touchHeld = !!this._touchFireActive;
-      if (leftHeld || touchHeld) {
+      const triggerHeld = this.gamepadInputManager.isPressed("rt");
+      if (leftHeld || touchHeld || triggerHeld) {
         this._doShoot();
       }
     }
@@ -1215,6 +1241,154 @@ export class Game {
       this.player.isAiming = aimingNow;
     }
     this.renderer.setADS(this._isAiming, this.player?.currentWeapon);
+  }
+
+  /**
+   * Add the gamepad's sticks to this frame's keyboard/touch input: left stick
+   * moves (or drives), right stick looks (or aims the turret).
+   * @returns {{ forward: number, strafe: number }}
+   * @private
+   */
+  _applyGamepadInput(forward, strafe, deltaTime) {
+    const pad = this.gamepadInputManager;
+    const move = pad.getMovement();
+    const look = pad.getLook();
+    const {
+      GAMEPAD_LOOK_SPEED_YAW,
+      GAMEPAD_LOOK_SPEED_PITCH,
+      GAMEPAD_ADS_LOOK_SCALE,
+    } = GameConfig.INPUT;
+
+    if (look.x !== 0 || look.y !== 0) {
+      const scale = deltaTime * (this._isAiming ? GAMEPAD_ADS_LOOK_SCALE : 1);
+      // Squared response: precise near centre, fast at full tilt.
+      this.player.look(
+        look.x * Math.abs(look.x) * GAMEPAD_LOOK_SPEED_YAW * scale,
+        -look.y * Math.abs(look.y) * GAMEPAD_LOOK_SPEED_PITCH * scale,
+      );
+    }
+
+    // L3 sprint latches until the stick is no longer pushed forward.
+    if (move.forward <= 0.3) {
+      this._gamepadSprint = false;
+    }
+    if (this._gamepadSprint) {
+      this.player.isSprinting = true;
+    }
+
+    return {
+      forward: clamp(forward + move.forward, -1, 1),
+      strafe: clamp(strafe + move.strafe, -1, 1),
+    };
+  }
+
+  /**
+   * Gamepad button presses, routed by what is on screen.
+   * @param {string} button - name from STANDARD_BUTTONS
+   * @private
+   */
+  _onGamepadButton(button) {
+    const { stateManager } = this;
+    if (stateManager.is(GameStates.PLAYING)) {
+      this._onGamepadButtonInGame(button);
+    } else if (stateManager.is(GameStates.PAUSED)) {
+      if (button === "start" || button === "a") {
+        this.resumeGame();
+      } else if (button === "b") {
+        this.exitToMenu();
+      }
+    } else if (
+      stateManager.is(GameStates.GAME_OVER) ||
+      stateManager.is(GameStates.VICTORY)
+    ) {
+      if (button === "start" || button === "a") {
+        this.restartGame();
+      }
+    } else if (stateManager.is(GameStates.MENU)) {
+      this._onGamepadButtonInMenu(button);
+    }
+  }
+
+  /** @private */
+  _onGamepadButtonInGame(button) {
+    const { COMMANDS } = GameConfig.BOT;
+    const actions = {
+      start: () => this.togglePause(),
+      rt: () => this._doShoot(),
+      lt: () => {
+        this._isAiming = true;
+        this._applyAimAssist();
+        this._syncCrosshair();
+      },
+      x: () => this.player?.reload(),
+      a: () => this._toggleVehicle(),
+      lb: () => this.player?.previousWeapon(),
+      rb: () => this.player?.nextWeapon(),
+      l3: () => {
+        this._gamepadSprint = true;
+      },
+      dpadUp: () => this._issueBotCommand(COMMANDS.FOLLOW),
+      dpadLeft: () => this._issueBotCommand(COMMANDS.SEARCH_CLEAR),
+      dpadDown: () => this._issueBotCommand(COMMANDS.STOP),
+    };
+    actions[button]?.();
+  }
+
+  /**
+   * Main menu, mission briefing and the overlays opened from the menu.
+   * Drives the same DOM controls a mouse would, so behaviour stays identical.
+   * @private
+   */
+  _onGamepadButtonInMenu(button) {
+    const confirm = button === "a" || button === "start";
+    const isShown = (id) => {
+      const el = document.getElementById(id);
+      return !!el && !el.classList.contains("hidden");
+    };
+
+    if (isShown("missionBriefingScreen")) {
+      if (confirm) {
+        document.getElementById("briefingSkip")?.click();
+      }
+      return;
+    }
+    if (isShown("custom-diff-modal")) {
+      if (button === "a") {
+        document.getElementById("cs-apply")?.click();
+      } else if (button === "b") {
+        document.getElementById("cs-cancel")?.click();
+      }
+      return;
+    }
+    if (this.modelViewer.isOpen) {
+      if (button === "b") {
+        this.closeModelViewer();
+      } else if (button === "dpadLeft") {
+        this.modelViewer.previous();
+      } else if (button === "dpadRight") {
+        this.modelViewer.next();
+      }
+      return;
+    }
+
+    // The state stays MENU while the world loads after the briefing; only the
+    // visible start screen may launch a game.
+    if (document.getElementById("startScreen")?.style.display === "none") {
+      return;
+    }
+    if (confirm) {
+      this.startGame();
+    } else if (button === "dpadLeft" || button === "dpadRight") {
+      this._cycleDifficulty(button === "dpadRight" ? 1 : -1);
+    }
+  }
+
+  /** @private */
+  _cycleDifficulty(step) {
+    const buttons = [...document.querySelectorAll(".diff-btn")];
+    const current = buttons.findIndex((b) => b.classList.contains("selected"));
+    const next = (current + step + buttons.length) % buttons.length;
+    buttons[next]?.click();
   }
 
   /**

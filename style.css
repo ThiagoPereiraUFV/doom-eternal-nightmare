@@ -941,6 +941,10 @@ body {
   display: none;
 }
 
+#controls-gamepad {
+  display: none;
+}
+
 /* Touch devices: show touch card, hide keyboard card */
 @media (hover: none) and (pointer: coarse) {
   #controls-desktop {
@@ -950,6 +954,16 @@ body {
   #controls-touch {
     display: block;
   }
+}
+
+/* Gamepad connected: its card replaces the keyboard / touch one */
+body.gamepad-connected #controls-gamepad {
+  display: block;
+}
+
+body.gamepad-connected #controls-desktop,
+body.gamepad-connected #controls-touch {
+  display: none;
 }
 
 /* ─── Difficulty Selector ────────────────────────────────────────── */
