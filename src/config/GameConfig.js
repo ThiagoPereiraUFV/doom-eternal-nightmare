@@ -69,6 +69,9 @@ export const GameConfig = {
     // Default procedural map size used outside the spawn-map flow.
     DEFAULT_SIZE: 20,
 
+    // Wall and ceiling height in world units (~1.6 m per unit).
+    CEILING_HEIGHT: 2,
+
     // Larger intro/spawn arena size; CUSTOM difficulty can override it.
     SPAWN_SIZE: 30,
 

@@ -49,6 +49,12 @@ export class Vehicle extends Entity {
     // pivot in the turret's frame, and the rider's feet height.
     this.seats = stats.seats ?? [];
 
+    // Main gun elevation (radians, + is up) within the mount's limits.
+    this.gunElevation = 0;
+    this.minGunElevation = stats.minGunElevation ?? 0;
+    this.maxGunElevation = stats.maxGunElevation ?? 0;
+    this.muzzleHeight = stats.muzzleHeight ?? 0;
+
     this.weapon = null;
     this.occupant = null;
     this.mesh = null;
@@ -56,7 +62,8 @@ export class Vehicle extends Entity {
 
   /**
    * Build the vehicle's 3D model into `group`. Must set `this.turretPivot`
-   * if the vehicle has a rotating turret.
+   * if the vehicle has a rotating turret, and `this.gunPivot` (a child of it)
+   * if the gun elevates.
    * @abstract
    */
   buildModel(_group) {
@@ -186,6 +193,23 @@ export class Vehicle extends Entity {
   }
 
   /**
+   * Elevate the gun toward a world point, clamped to the mount's limits.
+   * Measured from the hull centre: the same origin the cannon's raycast uses,
+   * so the round passes through the aimed point.
+   * @param {number} px
+   * @param {number} py
+   * @param {number} height
+   */
+  aimGunAt(px, py, height) {
+    const distance = Math.hypot(px - this.x, py - this.y);
+    this.gunElevation = clamp(
+      Math.atan2(height - this.muzzleHeight, distance),
+      this.minGunElevation,
+      this.maxGunElevation,
+    );
+  }
+
+  /**
    * World position of a turret seat, following both hull and turret rotation.
    * @param {number} index
    * @returns {{ x: number, y: number, elevation: number }}
@@ -223,6 +247,10 @@ export class Vehicle extends Entity {
     this.mesh.rotation.y = Math.PI / 2 - this.angle;
     if (this.turretPivot) {
       this.turretPivot.rotation.y = -(this.turretAngle - this.angle);
+    }
+    // Model +Z is the muzzle direction; a negative X rotation raises it.
+    if (this.gunPivot) {
+      this.gunPivot.rotation.x = -this.gunElevation;
     }
   }
 }

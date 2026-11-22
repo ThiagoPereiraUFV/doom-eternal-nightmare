@@ -163,7 +163,7 @@ export class MapRenderer {
 
     const rows = map.length;
     const cols = map[0].length;
-    const WALL_H = 2;
+    const WALL_H = GameConfig.MAP.CEILING_HEIGHT;
     const typeNames = ["", "concrete", "brick", "metal", "stone"];
 
     // Floor

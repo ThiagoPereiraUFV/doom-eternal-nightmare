@@ -7,7 +7,8 @@
 
 import * as THREE from "three";
 import { GameConfig } from "../config/GameConfig.js";
-import { clamp, lerp, isWalkable } from "../utils/MathUtils.js";
+import { clamp, lerp } from "../utils/MathUtils.js";
+import { chaseCameraPose } from "../vehicles/chaseCamera.js";
 import { EnemyFactory } from "../entities/enemies/EnemyFactory.js";
 import {
   EntityRegistry,
@@ -504,10 +505,9 @@ export class Renderer {
     // angle=PI/2 → facing +Z → rotation.y must be -PI
     // Formula: rotation.y = -PI/2 - player.angle
     const eye = player.vehicle
-      ? this._chaseCameraPosition(player, map)
-      : { x: player.x, y: 1.0, z: player.y };
-    const pitch =
-      player.pitch + (player.vehicle ? GameConfig.VEHICLE.CAMERA_PITCH : 0);
+      ? chaseCameraPose(player, map)
+      : { x: player.x, y: 1.0, z: player.y, pitch: player.pitch };
+    const pitch = eye.pitch;
     this.camera.position.set(eye.x, eye.y, eye.z);
     this.camera.rotation.y = -Math.PI / 2 - player.angle;
     this.camera.rotation.x = pitch;
@@ -555,36 +555,6 @@ export class Renderer {
     this.renderer.clearDepth();
     this.renderer.render(this.weaponScene, this.weaponCamera);
     this.renderer.autoClear = true;
-  }
-
-  /**
-   * Third-person camera behind the aim direction, pulled in before it would
-   * end up inside a wall tile.
-   * @private
-   */
-  _chaseCameraPosition(player, map) {
-    const { CAMERA_DISTANCE, CAMERA_HEIGHT, CAMERA_WALL_MARGIN } =
-      GameConfig.VEHICLE;
-    const backX = -Math.cos(player.angle);
-    const backY = -Math.sin(player.angle);
-    const step = 0.1;
-
-    let distance = 0;
-    while (distance < CAMERA_DISTANCE) {
-      const next = distance + step;
-      const tx = Math.floor(player.x + backX * (next + CAMERA_WALL_MARGIN));
-      const ty = Math.floor(player.y + backY * (next + CAMERA_WALL_MARGIN));
-      if (!isWalkable(map, tx, ty)) {
-        break;
-      }
-      distance = next;
-    }
-
-    return {
-      x: player.x + backX * distance,
-      y: CAMERA_HEIGHT,
-      z: player.y + backY * distance,
-    };
   }
 
   /**

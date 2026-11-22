@@ -17,6 +17,7 @@ import { Player } from "../entities/Player.js";
 import { EnemyFactory } from "../entities/enemies/EnemyFactory.js";
 import { WeaponFactory } from "../weapons/WeaponFactory.js";
 import { VehicleFactory } from "../vehicles/VehicleFactory.js";
+import { crosshairTarget } from "../vehicles/chaseCamera.js";
 import { MapGenerator } from "../map/MapGenerator.js";
 import { isWalkable, clamp } from "../utils/MathUtils.js";
 import { FriendlyBot } from "../entities/bots/FriendlyBot.js";
@@ -1217,7 +1218,8 @@ export class Game {
   }
 
   /**
-   * W/S drive the hull, A/D steer it; the turret follows the player's aim.
+   * W/S drive the hull, A/D steer it; the turret and gun follow the
+   * crosshair.
    * @private
    */
   _driveVehicle(throttle, steer, deltaTime) {
@@ -1225,6 +1227,8 @@ export class Game {
     // A long frame (tab switch, GC pause) must not teleport the hull through walls.
     const dt = Math.min(deltaTime, 0.05);
     vehicle.turretAngle = this.player.angle;
+    const aim = crosshairTarget(this.player, this.map);
+    vehicle.aimGunAt(aim.x, aim.y, aim.height);
     vehicle.drive(throttle, steer, dt, this.map);
     this.player.x = vehicle.x;
     this.player.y = vehicle.y;

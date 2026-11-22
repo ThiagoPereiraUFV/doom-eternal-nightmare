@@ -46,6 +46,8 @@ export class Weapon extends MeshBuilderMixin(class {}) {
     this.falloffMin = stats.falloffMin ?? GameConfig.COMBAT.DAMAGE_FALLOFF_MIN;
     this.falloffScale = stats.falloffScale ?? 1;
     this.wallPenetrationCost = stats.wallPenetrationCost ?? Infinity;
+    this.shotOriginHeight =
+      stats.shotOriginHeight ?? GameConfig.COMBAT.SHOT_ORIGIN_HEIGHT;
 
     this.lastFireTime = 0;
     this.isReloading = false;
@@ -85,8 +87,7 @@ export class Weapon extends MeshBuilderMixin(class {}) {
    * @protected
    */
   _isEnemyWithinPitch(enemy, distance, pitch) {
-    const shotHeight =
-      GameConfig.COMBAT.SHOT_ORIGIN_HEIGHT + Math.tan(pitch) * distance;
+    const shotHeight = this.shotOriginHeight + Math.tan(pitch) * distance;
     const targetHeight = enemy.targetHeight ?? 1;
     const targetCenterHeight = enemy.targetCenterHeight ?? targetHeight / 2;
     const targetBottom = targetCenterHeight - targetHeight / 2;
