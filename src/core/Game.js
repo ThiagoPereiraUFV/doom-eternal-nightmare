@@ -16,12 +16,14 @@ import { MenuModelViewer } from "../rendering/MenuModelViewer.js";
 import { Player } from "../entities/Player.js";
 import { EnemyFactory } from "../entities/enemies/EnemyFactory.js";
 import { WeaponFactory } from "../weapons/WeaponFactory.js";
+import { VehicleFactory } from "../vehicles/VehicleFactory.js";
 import { MapGenerator } from "../map/MapGenerator.js";
 import { isWalkable, clamp } from "../utils/MathUtils.js";
 import { FriendlyBot } from "../entities/bots/FriendlyBot.js";
 import { BotFollowState } from "../ai/BotFollowState.js";
 import { BotSearchClearState } from "../ai/BotSearchClearState.js";
 import { BotIdleState } from "../ai/BotIdleState.js";
+import { BotMountedState } from "../ai/BotMountedState.js";
 
 export class Game {
   constructor() {
@@ -53,6 +55,7 @@ export class Game {
     this.player = null;
     this.enemies = [];
     this.bots = [];
+    this.vehicles = [];
     this.map = null;
     this.bloodSplatters = [];
     this.enemiesKilled = 0;
@@ -67,6 +70,8 @@ export class Game {
       [GameConfig.BOT.COMMANDS.SEARCH_CLEAR]: new BotSearchClearState(),
       [GameConfig.BOT.COMMANDS.STOP]: new BotIdleState(),
     };
+    // Not a squad command: applied while bots ride the player's vehicle.
+    this._botMountedState = new BotMountedState();
 
     // Difficulty (default to MEDIUM)
     this.difficulty = GameConfig.DIFFICULTY.MEDIUM;
@@ -315,6 +320,10 @@ export class Game {
       );
     }
 
+    _bindTap(document.getElementById("touch-vehicle"), () =>
+      this._toggleVehicle(),
+    );
+
     // Bot command touch buttons
     const bindBotCmd = (id, cmd) =>
       _bindTap(document.getElementById(id), () => this._issueBotCommand(cmd));
@@ -343,6 +352,7 @@ export class Game {
         5: 4,
         6: 5,
         7: 6,
+        8: 7,
       };
       const weaponIdx = WEAPON_HOTKEYS[lowerKey];
       if (weaponIdx !== undefined) {
@@ -356,6 +366,9 @@ export class Game {
       }
       if (lowerKey === "r") {
         this.player?.reload();
+      }
+      if (lowerKey === "f") {
+        this._toggleVehicle();
       }
       // Bot commands
       if (lowerKey === "z") {
@@ -646,6 +659,7 @@ export class Game {
     this.enemiesKilled = 0;
     this.bloodSplatters = [];
     this.bots = [];
+    this.vehicles = [];
     this.controlType = null;
     // Hide bot UI
     const botPanel = document.getElementById("bot-status-panel");
@@ -766,6 +780,7 @@ export class Game {
     this.player = null;
     this.enemies = [];
     this.bots = [];
+    this.vehicles = [];
     this.controlType = null;
     // Hide bot UI
     const botPanel = document.getElementById("bot-status-panel");
@@ -792,6 +807,7 @@ export class Game {
     const spawnX = GameConfig.PLAYER.SPAWN_X;
     const spawnY = GameConfig.PLAYER.SPAWN_Y;
     this.map = MapGenerator.generateSpawnMap(spawnX, spawnY, {
+      size: diff.mapSize,
       fillRatio: diff.fillRatio,
       smoothIterations: diff.smoothIterations,
     });
@@ -824,6 +840,9 @@ export class Game {
         console.warn(`WeaponFactory could not create weapon '${type}':`, error);
       }
     }
+
+    // Vehicles first so enemies never spawn inside a hull
+    await this._spawnVehicles();
 
     // Create enemies
     this._spawnEnemies();
@@ -858,7 +877,7 @@ export class Game {
         GameConfig.ENEMY.SPAWN_MIN_OFFSET,
       );
 
-      if (pos) {
+      if (pos && !this._isInsideVehicle(pos.x, pos.y)) {
         const dist = this.player.distanceTo(pos.x, pos.y);
 
         if (dist > GameConfig.ENEMY.MIN_PLAYER_DISTANCE) {
@@ -876,6 +895,153 @@ export class Game {
     }
 
     this.totalEnemies = this.enemies.length;
+  }
+
+  /**
+   * Place the configured vehicles; a spawn whose hull doesn't fit is skipped.
+   * @private
+   */
+  async _spawnVehicles() {
+    this.vehicles = [];
+    await VehicleFactory.init();
+
+    for (const { type, x, y, angle } of GameConfig.VEHICLE.SPAWNS) {
+      try {
+        const vehicle = await VehicleFactory.create(type, x, y, angle);
+        if (vehicle.fitsAt(x, y, angle, this.map)) {
+          this.vehicles.push(vehicle);
+        } else {
+          console.warn(`Vehicle '${type}' does not fit at (${x}, ${y})`);
+        }
+      } catch (error) {
+        console.warn(`VehicleFactory could not create '${type}':`, error);
+      }
+    }
+  }
+
+  /**
+   * @param {number} x
+   * @param {number} y
+   * @param {number} [margin] - extra radius around the point
+   * @returns {boolean}
+   * @private
+   */
+  _isInsideVehicle(x, y, margin = GameConfig.COMBAT.ENTITY_COLLISION_RADIUS) {
+    return this.vehicles.some((v) => v.pushOutVector(x, y, margin) !== null);
+  }
+
+  /**
+   * Unoccupied vehicle within climbing range of the player, if any.
+   * @private
+   */
+  _enterableVehicle() {
+    if (!this.player || this.player.vehicle) {
+      return null;
+    }
+    return (
+      this.vehicles.find(
+        (v) =>
+          !v.occupant &&
+          v.distanceToHull(this.player.x, this.player.y) <=
+            GameConfig.VEHICLE.ENTER_RANGE,
+      ) ?? null
+    );
+  }
+
+  /**
+   * Enter the nearby vehicle, or dismount from the current one.
+   * @private
+   */
+  _toggleVehicle() {
+    if (!this.stateManager.is(GameStates.PLAYING) || !this.player) {
+      return;
+    }
+
+    if (this.player.vehicle) {
+      const vehicle = this.player.vehicle;
+      const exited = this.player.exitVehicle(this.map, (x, y) =>
+        this._isInsideVehicle(x, y, GameConfig.PLAYER.COLLISION_RADIUS),
+      );
+      if (exited) {
+        this._dismountBots(vehicle);
+      } else {
+        this.audioSystem.playSound("empty");
+      }
+      return;
+    }
+
+    const vehicle = this._enterableVehicle();
+    if (vehicle) {
+      this.player.enterVehicle(vehicle);
+      this._mountBots(vehicle);
+    }
+  }
+
+  /**
+   * Living friends board with the player: the first ones take the turret
+   * hatches, the rest ride inside.
+   * @private
+   */
+  _mountBots(vehicle) {
+    this.bots
+      .filter((bot) => !bot.isDead)
+      .forEach((bot, i) => {
+        bot.vehicle = vehicle;
+        bot.seatIndex = i < vehicle.seats.length ? i : null;
+        bot.setCommand(bot.command, this._botMountedState);
+      });
+  }
+
+  /**
+   * Riders climb down around the hull and resume the current squad command.
+   * Overlapping drop points are fine: entity separation spreads them out.
+   * @private
+   */
+  _dismountBots(vehicle) {
+    const radius = GameConfig.COMBAT.ENTITY_COLLISION_RADIUS;
+    const spots = [
+      ...vehicle.exitPoints(radius + 0.2),
+      ...vehicle.exitPoints(radius + 1.0),
+    ].filter(
+      (p) =>
+        isWalkable(this.map, Math.floor(p.x), Math.floor(p.y)) &&
+        !this._isInsideVehicle(p.x, p.y),
+    );
+
+    const riders = this.bots.filter((bot) => bot.vehicle === vehicle);
+    riders.forEach((bot, i) => {
+      const spot = spots[i % spots.length] ?? this.player;
+      bot.vehicle = null;
+      bot.seatIndex = null;
+      bot.elevation = 0;
+      bot.x = spot.x;
+      bot.y = spot.y;
+      bot.setCommand(this.botCommand, this._botStates[this.botCommand]);
+    });
+  }
+
+  /**
+   * Show the enter hint and the touch toggle button only when usable.
+   * @private
+   */
+  _updateVehiclePrompt() {
+    const nearby = this._enterableVehicle();
+    const inside = !!this.player?.vehicle;
+    const touch = this.controlType === "touch";
+
+    // Only the enter hint is shown: while driving it would sit over the hull.
+    const prompt = document.getElementById("vehicle-prompt");
+    prompt?.classList.toggle("visible", !!nearby);
+    if (prompt && nearby) {
+      prompt.textContent = touch
+        ? `TAP 🛞 TO ENTER ${nearby.name}`
+        : `PRESS F TO ENTER ${nearby.name}`;
+    }
+
+    const button = document.getElementById("touch-vehicle");
+    if (button) {
+      button.style.display = touch && (nearby || inside) ? "block" : "none";
+    }
   }
 
   /**
@@ -951,6 +1117,7 @@ export class Game {
 
     // Update HUD
     this._updateHUD();
+    this._updateVehiclePrompt();
   }
 
   /**
@@ -1003,7 +1170,11 @@ export class Game {
       this.player.isSprinting = false;
     }
 
-    this.player.move(forward, strafe, this.map, deltaTime);
+    if (this.player.vehicle) {
+      this._driveVehicle(forward, strafe, deltaTime);
+    } else {
+      this.player.move(forward, strafe, this.map, deltaTime);
+    }
 
     // ── Auto-fire for auto weapons only ──────────────────────────
     const weapon = this.player.currentWeapon;
@@ -1043,6 +1214,21 @@ export class Game {
       this.player.isAiming = aimingNow;
     }
     this.renderer.setADS(this._isAiming, this.player?.currentWeapon);
+  }
+
+  /**
+   * W/S drive the hull, A/D steer it; the turret follows the player's aim.
+   * @private
+   */
+  _driveVehicle(throttle, steer, deltaTime) {
+    const vehicle = this.player.vehicle;
+    // A long frame (tab switch, GC pause) must not teleport the hull through walls.
+    const dt = Math.min(deltaTime, 0.05);
+    vehicle.turretAngle = this.player.angle;
+    vehicle.drive(throttle, steer, dt, this.map);
+    this.player.x = vehicle.x;
+    this.player.y = vehicle.y;
+    this.player.isSprinting = false;
   }
 
   /**
@@ -1143,14 +1329,28 @@ export class Game {
     const PLAYER_R = GameConfig.PLAYER.COLLISION_RADIUS;
 
     const livingEnemies = this.enemies.filter((e) => !e.isDead);
-    const livingBots = this.bots.filter((b) => !b.isDead);
+    // Riders are inside or on top of the hull: armour-protected and not
+    // physical bodies on the floor.
+    const livingBots = this.bots.filter((b) => !b.isDead && !b.vehicle);
 
     // Build a flat list of { entity, radius } for all participants.
+    // A seated player is the vehicle's position, not a body to push around.
     const entities = [
-      { entity: this.player, radius: PLAYER_R },
+      ...(this.player.vehicle
+        ? []
+        : [{ entity: this.player, radius: PLAYER_R }]),
       ...livingEnemies.map((e) => ({ entity: e, radius: ENTITY_R })),
       ...livingBots.map((b) => ({ entity: b, radius: ENTITY_R })),
     ];
+
+    for (const vehicle of this.vehicles) {
+      for (const { entity, radius } of entities) {
+        const push = vehicle.pushOutVector(entity.x, entity.y, radius);
+        if (push) {
+          this._pushEntitySafe(entity, push.x, push.y);
+        }
+      }
+    }
 
     for (let i = 0; i < entities.length; i++) {
       for (let j = i + 1; j < entities.length; j++) {
@@ -1198,7 +1398,9 @@ export class Game {
    * @private
    */
   _updateEnemies(deltaTime) {
-    const livingBots = this.bots.filter((b) => !b.isDead);
+    // Riders are inside or on top of the hull: armour-protected and not
+    // physical bodies on the floor.
+    const livingBots = this.bots.filter((b) => !b.isDead && !b.vehicle);
     for (const enemy of this.enemies) {
       if (!enemy.isDead) {
         enemy.update(this.player, this.map, deltaTime, livingBots);
@@ -1241,7 +1443,8 @@ export class Game {
     this.botCommand = command;
     const stateObject = this._botStates[command];
     for (const bot of this.bots) {
-      if (!bot.isDead) {
+      // Riders pick the command up when they dismount.
+      if (!bot.isDead && !bot.vehicle) {
         bot.setCommand(command, stateObject);
       }
     }
@@ -1306,6 +1509,7 @@ export class Game {
       this.map,
       this.bloodSplatters,
       this.bots,
+      this.vehicles,
     );
     this.renderer.renderWeapon(this.player);
   }

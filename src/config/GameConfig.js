@@ -69,8 +69,13 @@ export const GameConfig = {
     // Default procedural map size used outside the spawn-map flow.
     DEFAULT_SIZE: 20,
 
-    // Larger intro/spawn arena size.
+    // Larger intro/spawn arena size; CUSTOM difficulty can override it.
     SPAWN_SIZE: 30,
+
+    // Torch lights are placed on ~3% of walls. Each is a real point light,
+    // so big maps would otherwise create 100+ and stall rendering; 16 is
+    // above what the default 30x30 map produces (~12).
+    MAX_TORCH_LIGHTS: 16,
 
     // Cellular automata controls.
     FILL_RATIO: 0.55,
@@ -298,6 +303,7 @@ export const GameConfig = {
         "sniper",
         "grenade_launcher",
         "plasma",
+        "m4a1",
       ],
       // Friendly bots
       botCount: 3,
@@ -333,6 +339,7 @@ export const GameConfig = {
         "sniper",
         "grenade_launcher",
         "plasma",
+        "m4a1",
       ],
       // Friendly bots
       botCount: 2,
@@ -394,6 +401,8 @@ export const GameConfig = {
 
     // Custom difficulty — defaults mirror MEDIUM; overridden at runtime by the UI
     CUSTOM: {
+      // Tiles per side; the presets use GameConfig.MAP.SPAWN_SIZE.
+      mapSize: 30,
       id: "custom",
       label: "CUSTOM",
       description: "Your rules",
@@ -422,6 +431,7 @@ export const GameConfig = {
         "sniper",
         "grenade_launcher",
         "plasma",
+        "m4a1",
       ],
       // Friendly bots
       botCount: 3,
@@ -536,6 +546,16 @@ export const GameConfig = {
     },
     // Environment
     {
+      key: "mapSize",
+      group: "ENVIRONMENT",
+      type: "range",
+      label: "Map size",
+      min: 30,
+      max: 100,
+      step: 10,
+      format: (v) => `${Math.round(v)}\u00d7${Math.round(v)}`,
+    },
+    {
       key: "fillRatio",
       group: "ENVIRONMENT",
       type: "range",
@@ -621,9 +641,27 @@ export const GameConfig = {
         "sniper",
         "grenade_launcher",
         "plasma",
+        "m4a1",
       ],
     },
   ],
+
+  // Drivable vehicles
+  VEHICLE: {
+    // Placed inside the open spawn safe zone (tiles 0..14), clear of the
+    // player at (3, 3) and big enough for the hull to turn in place.
+    SPAWNS: [{ type: "m1_abrams", x: 9.5, y: 9.5, angle: 0 }],
+
+    // Max distance from the hull outline at which the player can climb in.
+    ENTER_RANGE: 1.0,
+
+    // Chase camera behind the turret. Height stays under the 2-unit ceiling.
+    CAMERA_DISTANCE: 4.5,
+    CAMERA_HEIGHT: 1.85,
+    CAMERA_PITCH: -0.12,
+    // Gap kept between the camera and a wall it would otherwise clip into.
+    CAMERA_WALL_MARGIN: 0.25,
+  },
 
   // 3D Weapon rendering
   WEAPON_3D: {

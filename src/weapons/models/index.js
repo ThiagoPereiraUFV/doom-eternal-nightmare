@@ -15,3 +15,4 @@ import "./smg.js";
 import "./sniper.js";
 import "./grenade_launcher.js";
 import "./plasma.js";
+import "./m4a1.js";

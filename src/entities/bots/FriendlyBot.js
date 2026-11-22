@@ -46,6 +46,12 @@ export class FriendlyBot extends MeshBuilderMixin(Entity) {
     this.eventManager = null;
     this.audioSystem = null;
 
+    // Vehicle the bot is riding (null on foot). seatIndex null = inside the
+    // hull, out of sight; otherwise standing in that turret hatch.
+    this.vehicle = null;
+    this.seatIndex = null;
+    this.elevation = 0;
+
     // 3D mesh — owned by this entity; set by spawnMesh()
     this.mesh = null;
   }
@@ -326,7 +332,8 @@ export class FriendlyBot extends MeshBuilderMixin(Entity) {
     if (!this.mesh) {
       return;
     }
-    this.mesh.position.set(this.x, 0, this.y);
+    this.mesh.visible = !(this.vehicle && this.seatIndex === null);
+    this.mesh.position.set(this.x, this.elevation, this.y);
     this.mesh.rotation.y = -Math.PI / 2 - this.angle;
     if (this.mesh.userData.animate) {
       this.mesh.userData.animate(t);

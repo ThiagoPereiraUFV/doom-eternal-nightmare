@@ -31,6 +31,9 @@ export class Player extends Entity {
     this.weapons = [];
     this.currentWeaponIndex = 0;
 
+    // Vehicle currently being driven (null when on foot)
+    this.vehicle = null;
+
     // Effects
     this.recoilOffset = 0;
     this.screenShake = { x: 0, y: 0 };
@@ -82,7 +85,7 @@ export class Player extends Entity {
    * Switch to next weapon
    */
   nextWeapon() {
-    if (this.weapons.length === 0) {
+    if (this.vehicle || this.weapons.length === 0) {
       return;
     }
 
@@ -96,7 +99,7 @@ export class Player extends Entity {
    * Switch to previous weapon
    */
   previousWeapon() {
-    if (this.weapons.length === 0) {
+    if (this.vehicle || this.weapons.length === 0) {
       return;
     }
 
@@ -107,11 +110,56 @@ export class Player extends Entity {
   }
 
   /**
+   * Take the driver's seat: the vehicle's weapon replaces the hand-held one
+   * until exitVehicle(), so HUD, firing and reload work unchanged.
+   * @param {import('../vehicles/Vehicle.js').Vehicle} vehicle
+   */
+  enterVehicle(vehicle) {
+    this.vehicle = vehicle;
+    vehicle.occupant = this;
+    vehicle.turretAngle = this.angle;
+    this.x = vehicle.x;
+    this.y = vehicle.y;
+    this.currentWeapon = vehicle.weapon;
+    this.eventManager.emit("weaponChanged", this.currentWeapon);
+  }
+
+  /**
+   * Dismount beside the hull. Fails (returns false) when every side is blocked.
+   * @param {Array} map
+   * @param {(x: number, y: number) => boolean} [isBlocked] - extra obstacles
+   * @returns {boolean}
+   */
+  exitVehicle(map, isBlocked = () => false) {
+    const vehicle = this.vehicle;
+    if (!vehicle) {
+      return false;
+    }
+
+    const clearance = GameConfig.PLAYER.COLLISION_RADIUS + 0.1;
+    const spot = vehicle
+      .exitPoints(clearance)
+      .find((p) => this._canOccupy(p.x, p.y, map) && !isBlocked(p.x, p.y));
+    if (!spot) {
+      return false;
+    }
+
+    vehicle.occupant = null;
+    vehicle.speed = 0;
+    this.vehicle = null;
+    this.x = spot.x;
+    this.y = spot.y;
+    this.currentWeapon = this.weapons[this.currentWeaponIndex] ?? null;
+    this.eventManager.emit("weaponChanged", this.currentWeapon);
+    return true;
+  }
+
+  /**
    * Switch to specific weapon
    * @param {number} index - Weapon index
    */
   switchWeapon(index) {
-    if (index >= 0 && index < this.weapons.length) {
+    if (!this.vehicle && index >= 0 && index < this.weapons.length) {
       this.currentWeaponIndex = index;
       this.currentWeapon = this.weapons[index];
       this.eventManager.emit("weaponChanged", this.currentWeapon);

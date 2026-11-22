@@ -3,6 +3,8 @@
   "scripts": {
     "generate-icons": "node scripts/generate-icons.js",
     "generate-sw": "node scripts/generate-sw.js",
+    "build:models": "node scripts/optimize-models.js",
+    "build": "yarn build:models",
     "lint:js": "eslint src/**/*.js scripts/**/*.js sw.js",
     "lint:css": "stylelint **/*.css",
     "lint:html": "htmlhint **/*.html",
@@ -13,8 +15,12 @@
     "validate": "yarn lint"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.2.1",
+    "@gltf-transform/extensions": "^4.2.1",
+    "@gltf-transform/functions": "^4.2.1",
     "eslint": "^10.3.0",
     "htmlhint": "^1.9.2",
+    "meshoptimizer": "^0.25.0",
     "prettier": "^3.8.3",
     "sharp": "^0.34.5",
     "stylelint": "^17.11.0",

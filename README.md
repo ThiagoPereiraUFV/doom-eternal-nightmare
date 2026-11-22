@@ -5,7 +5,8 @@
 A browser-based first-person shooter (FPS) game inspired by classic titles like DOOM and Wolfenstein 3D. Built using vanilla JavaScript and Three.js (WebGL), this project showcases advanced game development techniques, including true 3D rendering, procedural map generation, AI state machines, a procedural audio system, and modular architecture following SOLID principles. Ships as a PWA with full mobile touch-control support.
 
 ### Key Features
-- 🔫 7 weapons (Pistol, Shotgun, Rifle, SMG, Sniper, Grenade Launcher, Plasma Gun)
+- 🔫 8 weapons (Pistol, Shotgun, Rifle, SMG, Sniper, Grenade Launcher, Plasma Gun, M4A1)
+- 🛞 Drivable vehicles (M1 Abrams tank with traversing turret and 120mm cannon; friendly bots board with you and man the turret hatches)
 - 🤖 Smart AI enemies with state machine (Patrol, Chase, Search)
 - 🤝 Friendly AI bot companions with command system (Follow, Search & Clear, Hold)
 - 🗺️ Procedural map generation with cellular automata
@@ -13,7 +14,7 @@ A browser-based first-person shooter (FPS) game inspired by classic titles like 
 - 🏃 Stamina and sprint mechanics
 - 🔊 Fully procedural audio system (Web Audio API — no audio files)
 - 📱 Mobile touch controls (virtual joystick + dual-zone look)
-- 🎮 5 difficulty presets + fully configurable custom difficulty
+- 🎮 5 difficulty presets + fully configurable custom difficulty (including map size, 30×30 to 100×100)
 - 🔭 Pre-game 3D model viewer (browse enemies and weapons before starting)
 - 📦 Progressive Web App (PWA) with offline support
 - 📦 Modular architecture following SOLID principles
@@ -67,6 +68,7 @@ A browser-based first-person shooter (FPS) game inspired by classic titles like 
 ### Prerequisites
 - Modern web browser (Chrome, Firefox, Edge)
 - Local web server (for ES6 modules)
+- Node.js + Yarn (to build the 3D models)
 
 ### Installation
 
@@ -76,7 +78,17 @@ git clone <repository-url>
 cd doom-fps
 ```
 
-2. Start a local server:
+2. Build the 3D models (required once, and after changing anything in `assets/models-src/`):
+```bash
+yarn install
+yarn build
+```
+Raw GLBs live in `assets/models-src/`; the build quantizes and
+meshopt-compresses the geometry (visually identical, ~55–60% smaller) and keeps
+textures untouched, writing the files the game loads to `assets/models/`
+(git-ignored). Use `yarn build:models --force` to rebuild all.
+
+3. Start a local server:
 
 **Python 3:**
 ```bash
@@ -92,7 +104,7 @@ npx http-server -p 8000
 - Install Live Server extension
 - Right-click `index.html` → "Open with Live Server"
 
-3. Open browser to `http://localhost:8000`
+4. Open browser to `http://localhost:8000`
 
 ---
 
@@ -111,7 +123,8 @@ npx http-server -p 8000
 | `Left Click` | Shoot |
 | `Right Click` | Aim Down Sights (ADS) |
 | `R` | Reload |
-| `1`–`7` | Switch Weapon by slot |
+| `1`–`8` | Switch Weapon by slot |
+| `F` | Enter / exit vehicle |
 | `Q` | Previous Weapon |
 | `E` | Next Weapon |
 | `Z` | Bot command: Follow |

@@ -46,10 +46,11 @@ export class MapGenerator {
    * Generate spawn map with safe corridors
    * @param {number} playerX - Player spawn X
    * @param {number} playerY - Player spawn Y
+   * @param {Object} options - generate() options, plus `size` (tiles per side)
    * @returns {Array<Array<number>>} Generated map
    */
   static generateSpawnMap(playerX = 3, playerY = 3, options = {}) {
-    const size = GameConfig.MAP.SPAWN_SIZE;
+    const size = options.size ?? GameConfig.MAP.SPAWN_SIZE;
     const map = this.generate(size, size, options);
 
     // Create safe zone around player spawn
@@ -173,7 +174,9 @@ export class MapGenerator {
    * @private
    */
   static _carveRooms(map, width, height) {
-    const roomCount = 6 + Math.floor(Math.random() * 6);
+    const roomCount = Math.round(
+      (6 + Math.floor(Math.random() * 6)) * this._areaScale(width, height),
+    );
     for (let i = 0; i < roomCount; i++) {
       // Random room size: 4–10 wide, 4–8 tall
       const rw = 4 + Math.floor(Math.random() * 7);
@@ -218,11 +221,22 @@ export class MapGenerator {
   }
 
   /**
+   * Feature counts were tuned for the 30x30 spawn map; scale them with area
+   * so larger maps keep the same density instead of becoming open caves.
+   * @private
+   */
+  static _areaScale(width, height) {
+    return Math.max(1, (width * height) / GameConfig.MAP.SPAWN_SIZE ** 2);
+  }
+
+  /**
    * Add isolated wall columns (1×1) at open floor locations for cover/detail.
    * @private
    */
   static _addColumns(map, width, height) {
-    const colCount = 8 + Math.floor(Math.random() * 12);
+    const colCount = Math.round(
+      (8 + Math.floor(Math.random() * 12)) * this._areaScale(width, height),
+    );
     let placed = 0;
     let attempts = 0;
     while (placed < colCount && attempts < 400) {

@@ -9,6 +9,7 @@
  * ----------
  * 'enemy'    – hostile entities   (src/entities/enemies/models/)
  * 'weapon'   – player weapons     (src/weapons/models/)
+ * 'vehicle'  – drivable vehicles  (src/vehicles/models/)
  * 'bot'      – friendly bots      (src/entities/bots/)
  * 'player'   – player variants    (src/entities/)
  * 'particle' – effect emitters    (src/systems/models/)
@@ -25,6 +26,7 @@
 export const ENTITY_CATEGORIES = Object.freeze({
   ENEMY: "enemy",
   WEAPON: "weapon",
+  VEHICLE: "vehicle",
   BOT: "bot",
   PLAYER: "player",
   PARTICLE: "particle",

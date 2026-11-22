@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { GameConfig } from "../config/GameConfig.js";
-import { clamp, lerp } from "../utils/MathUtils.js";
+import { clamp, lerp, isWalkable } from "../utils/MathUtils.js";
 import { EnemyFactory } from "../entities/enemies/EnemyFactory.js";
 import {
   EntityRegistry,
@@ -66,6 +66,10 @@ export class Renderer {
     // ─── Friendly bot group ───────────────────────────────────────
     this.botsGroup = new THREE.Group();
     this.scene.add(this.botsGroup);
+
+    // ─── Vehicle group ────────────────────────────────────────────
+    this.vehiclesGroup = new THREE.Group();
+    this.scene.add(this.vehiclesGroup);
 
     // ─── Weapon model ─────────────────────────────────────────────
     this.weaponGroup = new THREE.Group();
@@ -465,6 +469,7 @@ export class Renderer {
   clearEntities() {
     this.enemiesGroup.clear();
     this.botsGroup.clear();
+    this.vehiclesGroup.clear();
     // Cancel any mid-animation death meshes that were moved to the root scene
     this.deathSystem.clear();
   }
@@ -486,37 +491,50 @@ export class Renderer {
    * Render the full 3D world.
    * @param {Player}   player
    * @param {Enemy[]}  enemies
-   * @param {number[][]} _map      — kept for API compat; geometry built via buildMap()
+   * @param {number[][]} map      — used for chase-camera wall clipping; geometry built via buildMap()
    * @param {Array}    _splatters  — placeholder
+   * @param {FriendlyBot[]} bots
+   * @param {Vehicle[]} vehicles
    */
-  renderWorld(player, enemies, _map, _splatters = [], bots = []) {
+  renderWorld(player, enemies, map, _splatters = [], bots = [], vehicles = []) {
     const t = performance.now() / 1000;
 
     // Sync camera to player
     // angle=0 → facing +X → rotation.y must be -PI/2
     // angle=PI/2 → facing +Z → rotation.y must be -PI
     // Formula: rotation.y = -PI/2 - player.angle
-    this.camera.position.set(player.x, 1.0, player.y);
+    const eye = player.vehicle
+      ? this._chaseCameraPosition(player, map)
+      : { x: player.x, y: 1.0, z: player.y };
+    const pitch =
+      player.pitch + (player.vehicle ? GameConfig.VEHICLE.CAMERA_PITCH : 0);
+    this.camera.position.set(eye.x, eye.y, eye.z);
     this.camera.rotation.y = -Math.PI / 2 - player.angle;
-    this.camera.rotation.x = player.pitch;
+    this.camera.rotation.x = pitch;
 
-    // Move flashlight with player — follow both yaw and pitch.
+    // Move flashlight with the camera — follow both yaw and pitch.
     if (this.playerLight) {
-      const pitchCos = Math.cos(player.pitch);
+      const pitchCos = Math.cos(pitch);
       const dx = Math.cos(player.angle) * pitchCos;
-      const dy = Math.sin(player.pitch);
+      const dy = Math.sin(pitch);
       const dz = Math.sin(player.angle) * pitchCos;
-      this.playerLight.position.set(player.x, 1.0, player.y);
+      this.playerLight.position.set(eye.x, eye.y, eye.z);
       this.playerLight.target.position.set(
-        player.x + dx * 8,
-        1.0 + dy * 8,
-        player.y + dz * 8,
+        eye.x + dx * 8,
+        eye.y + dy * 8,
+        eye.z + dz * 8,
       );
       this.playerLight.target.updateMatrixWorld();
     }
 
     this._updateEnemyMeshes(enemies, t);
     this._updateBotMeshes(bots, t);
+    this._updateEntityMeshes(
+      vehicles,
+      this.vehiclesGroup,
+      (v) => v.spawnMesh(this.vehiclesGroup),
+      (v) => v.updateMesh(),
+    );
 
     // Update particle systems
     const dt = Math.min(1 / 30, t - (this._lastT || t));
@@ -540,12 +558,44 @@ export class Renderer {
   }
 
   /**
+   * Third-person camera behind the aim direction, pulled in before it would
+   * end up inside a wall tile.
+   * @private
+   */
+  _chaseCameraPosition(player, map) {
+    const { CAMERA_DISTANCE, CAMERA_HEIGHT, CAMERA_WALL_MARGIN } =
+      GameConfig.VEHICLE;
+    const backX = -Math.cos(player.angle);
+    const backY = -Math.sin(player.angle);
+    const step = 0.1;
+
+    let distance = 0;
+    while (distance < CAMERA_DISTANCE) {
+      const next = distance + step;
+      const tx = Math.floor(player.x + backX * (next + CAMERA_WALL_MARGIN));
+      const ty = Math.floor(player.y + backY * (next + CAMERA_WALL_MARGIN));
+      if (!isWalkable(map, tx, ty)) {
+        break;
+      }
+      distance = next;
+    }
+
+    return {
+      x: player.x + backX * distance,
+      y: CAMERA_HEIGHT,
+      z: player.y + backY * distance,
+    };
+  }
+
+  /**
    * Update weapon model and animate bob / recoil / reload.
    * @param {Player} player
    */
   renderWeapon(player) {
+    // Seated in a vehicle the view is third-person; no hand-held weapon.
+    this.weaponGroup.visible = !player.vehicle;
     const weapon = player.currentWeapon;
-    if (!weapon) {
+    if (!weapon || player.vehicle) {
       return;
     }
 

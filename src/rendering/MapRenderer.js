@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GameConfig } from "../config/GameConfig.js";
 import { clamp } from "../utils/MathUtils.js";
 
 /**
@@ -196,17 +197,26 @@ export class MapRenderer {
         }
         const name = typeNames[tile] || "concrete";
         buckets[name].push({ col, row });
-
-        // Torch lights on ~3% of walls
-        if (Math.random() < 0.03) {
-          const palette = [0xff6600, 0xff4400, 0xff8800, 0xffaa00];
-          const color = palette[Math.floor(Math.random() * palette.length)];
-          const light = new THREE.PointLight(color, 1.4, 5.5);
-          light.position.set(col + 0.5, WALL_H * 0.6, row + 0.5);
-          this._scene.add(light);
-          this._wallLights.push({ light, base: 1.4 });
-        }
       }
+    }
+
+    // Torch lights on ~3% of walls, capped and picked at random across the
+    // whole map so the cap doesn't cluster them in the first rows.
+    const walls = Object.values(buckets).flat();
+    const torchCount = Math.min(
+      GameConfig.MAP.MAX_TORCH_LIGHTS,
+      Math.round(walls.length * 0.03),
+    );
+    const palette = [0xff6600, 0xff4400, 0xff8800, 0xffaa00];
+    for (let i = 0; i < torchCount; i++) {
+      const pick = i + Math.floor(Math.random() * (walls.length - i));
+      [walls[i], walls[pick]] = [walls[pick], walls[i]];
+      const { col, row } = walls[i];
+      const color = palette[Math.floor(Math.random() * palette.length)];
+      const light = new THREE.PointLight(color, 1.4, 5.5);
+      light.position.set(col + 0.5, WALL_H * 0.6, row + 0.5);
+      this._scene.add(light);
+      this._wallLights.push({ light, base: 1.4 });
     }
 
     const baseGeo = new THREE.BoxGeometry(1, WALL_H, 1);

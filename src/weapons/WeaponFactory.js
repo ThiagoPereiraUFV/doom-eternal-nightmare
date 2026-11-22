@@ -58,6 +58,8 @@ export class WeaponFactory {
       );
     }
 
+    // GLB-backed weapons must finish loading before buildModel() runs synchronously.
+    await WeaponClass.preload?.();
     return new WeaponClass();
   }
 
