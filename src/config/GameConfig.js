@@ -84,7 +84,7 @@ export const GameConfig = {
     // Wall and ceiling height in world units (~1.6 m per unit).
     CEILING_HEIGHT: 2,
 
-    // Larger intro/spawn arena size; CUSTOM difficulty can override it.
+    // Default spawn arena size, used when a difficulty sets no mapSize.
     SPAWN_SIZE: 30,
 
     // Torch lights are placed on ~3% of walls. Each is a real point light,
@@ -285,6 +285,7 @@ export const GameConfig = {
   DIFFICULTY: {
     // Beginner preset: high survivability and generous resources.
     EASY: {
+      mapSize: 30,
       id: "easy",
       label: "EASY",
       description: "More ammo, forgiving combat",
@@ -326,6 +327,7 @@ export const GameConfig = {
 
     // Default preset: balanced values across combat, map density, and lighting.
     MEDIUM: {
+      mapSize: 30,
       id: "medium",
       label: "MEDIUM",
       description: "Balanced challenge",
@@ -362,6 +364,7 @@ export const GameConfig = {
 
     // Pressure preset: reduced resources and tougher enemies.
     HARD: {
+      mapSize: 30,
       id: "hard",
       label: "HARD",
       description: "Scarce ammo, tougher enemies",
@@ -389,6 +392,7 @@ export const GameConfig = {
 
     // Punishing preset: low health, dense maps, and minimal lighting support.
     IMPOSSIBLE: {
+      mapSize: 30,
       id: "impossible",
       label: "IMPOSSIBLE",
       description: "One mistake and you're dead",
@@ -416,7 +420,6 @@ export const GameConfig = {
 
     // Custom difficulty — defaults mirror MEDIUM; overridden at runtime by the UI
     CUSTOM: {
-      // Tiles per side; the presets use GameConfig.MAP.SPAWN_SIZE.
       mapSize: 30,
       id: "custom",
       label: "CUSTOM",
