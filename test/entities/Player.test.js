@@ -352,3 +352,86 @@ describe("Player", () => {
     });
   });
 });
+
+describe("Player vehicles", () => {
+  let em, player, vehicle, pistol, rifle;
+
+  function openMap(size = 30) {
+    const map = [];
+    for (let y = 0; y < size; y++) {
+      map[y] = [];
+      for (let x = 0; x < size; x++) {
+        map[y][x] =
+          x === 0 || y === 0 || x === size - 1 || y === size - 1 ? 1 : 0;
+      }
+    }
+    return map;
+  }
+
+  beforeEach(() => {
+    em = { emit: vi.fn() };
+    player = new Player(10, 10, em, { playSound: vi.fn() });
+    pistol = { name: "PISTOL" };
+    rifle = { name: "RIFLE" };
+    player.addWeapon(pistol);
+    player.addWeapon(rifle);
+    vehicle = {
+      x: 15,
+      y: 15,
+      speed: 3,
+      occupant: null,
+      weapon: { name: "CANNON" },
+      exitPoints: vi.fn(() => [
+        { x: 15, y: 0.5 }, // inside the border wall
+        { x: 15, y: 17 },
+      ]),
+    };
+    player.angle = 0.8;
+  });
+
+  it("enterVehicle seats the player and swaps to the vehicle's weapon", () => {
+    player.enterVehicle(vehicle);
+    expect(player.vehicle).toBe(vehicle);
+    expect(vehicle.occupant).toBe(player);
+    expect(vehicle.turretAngle).toBe(0.8);
+    expect([player.x, player.y]).toEqual([15, 15]);
+    expect(player.currentWeapon).toBe(vehicle.weapon);
+    expect(em.emit).toHaveBeenCalledWith("weaponChanged", vehicle.weapon);
+  });
+
+  it("weapon switching is locked while driving", () => {
+    player.enterVehicle(vehicle);
+    player.nextWeapon();
+    player.previousWeapon();
+    player.switchWeapon(1);
+    expect(player.currentWeapon).toBe(vehicle.weapon);
+  });
+
+  it("exitVehicle dismounts at the first open point and restores the gun", () => {
+    player.switchWeapon(1);
+    player.enterVehicle(vehicle);
+    expect(player.exitVehicle(openMap())).toBe(true);
+    expect([player.x, player.y]).toEqual([15, 17]);
+    expect(player.vehicle).toBeNull();
+    expect(vehicle.occupant).toBeNull();
+    expect(vehicle.speed).toBe(0);
+    expect(player.currentWeapon).toBe(rifle);
+  });
+
+  it("exitVehicle honours extra obstacles and fails when boxed in", () => {
+    player.enterVehicle(vehicle);
+    expect(player.exitVehicle(openMap(), () => true)).toBe(false);
+    expect(player.vehicle).toBe(vehicle);
+  });
+
+  it("exitVehicle is a no-op on foot", () => {
+    expect(player.exitVehicle(openMap())).toBe(false);
+  });
+
+  it("exitVehicle leaves no weapon selected for an unarmed player", () => {
+    const unarmed = new Player(10, 10, em, { playSound: vi.fn() });
+    unarmed.enterVehicle(vehicle);
+    unarmed.exitVehicle(openMap());
+    expect(unarmed.currentWeapon).toBeNull();
+  });
+});

@@ -40,6 +40,7 @@ describe.each([
   "sniper",
   "grenade_launcher",
   "plasma",
+  "m4a1",
 ])("weapon model: %s", (type) => {
   beforeAll(async () => {
     await WeaponFactory.init();
