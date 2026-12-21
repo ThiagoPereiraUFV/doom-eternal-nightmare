@@ -15,11 +15,17 @@ import {
   ENTITY_CATEGORIES,
 } from "../registry/EntityRegistry.js";
 import { FriendlyBot } from "../entities/bots/FriendlyBot.js";
+import { createMarineMaterials } from "../entities/bots/marineMesh.js";
+import { gunMaterials } from "../models/gunMaterials.js";
+import { applyStudioLook } from "./look.js";
 import { MapRenderer } from "./MapRenderer.js";
 import { BloodSystem } from "../systems/BloodSystem.js";
 import { ShellSystem } from "../systems/ShellSystem.js";
 import { ExplosionSystem } from "../systems/ExplosionSystem.js";
 import { DeathAnimationSystem } from "../systems/DeathAnimationSystem.js";
+
+/** Lit surfaces need more fill than the difficulty presets were tuned for. */
+const AMBIENT_GAIN = 4.5;
 
 export class Renderer {
   constructor(canvas, _weaponCanvas, _resourceManager) {
@@ -36,7 +42,6 @@ export class Renderer {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = false;
-    this.renderer.toneMapping = THREE.NoToneMapping;
 
     // ─── Main Scene ───────────────────────────────────────────────
     this.scene = new THREE.Scene();
@@ -90,6 +95,8 @@ export class Renderer {
     this.deathSystem = new DeathAnimationSystem(this.scene);
 
     // ─── Setup ────────────────────────────────────────────────────
+    applyStudioLook(this.renderer, this.scene, 0.22);
+    applyStudioLook(this.renderer, this.weaponScene, 0.75);
     this._setupLighting();
     this._buildMaterials();
 
@@ -102,7 +109,7 @@ export class Renderer {
 
   _setupLighting() {
     // Dungeon ambient — dim but visible
-    this._ambientLight = new THREE.AmbientLight(0x334455, 1.2);
+    this._ambientLight = new THREE.AmbientLight(0x56657a, 1.2 * AMBIENT_GAIN);
     this.scene.add(this._ambientLight);
 
     // Player flashlight — follows camera each frame
@@ -119,7 +126,7 @@ export class Renderer {
     this.scene.add(this.playerLight);
     this.scene.add(this.playerLight.target);
 
-    this.weaponScene.add(new THREE.AmbientLight(0x666666, 1.2));
+    this.weaponScene.add(new THREE.AmbientLight(0x666666, 0.6));
     const wDir = new THREE.DirectionalLight(0xffeedd, 1.6);
     wDir.position.set(1, 2, 2);
     this.weaponScene.add(wDir);
@@ -131,7 +138,7 @@ export class Renderer {
    */
   applyDifficultyLighting(diff) {
     if (this._ambientLight) {
-      this._ambientLight.intensity = diff.ambientIntensity;
+      this._ambientLight.intensity = diff.ambientIntensity * AMBIENT_GAIN;
     }
     if (this.scene.fog) {
       this.scene.fog.density = diff.fogDensity;
@@ -224,59 +231,14 @@ export class Renderer {
   // ═══════════════════════════════════════════════════════════════
 
   _buildMaterials() {
-    const std = (hex, extra = {}) =>
-      new THREE.MeshStandardMaterial({ color: hex, ...extra });
-    const bas = (hex, extra = {}) =>
-      new THREE.MeshBasicMaterial({ color: hex, ...extra });
-
     // Enemy materials are populated on-demand via EntityRegistry.getMaterials()
     // Do not pre-fill — _getEnemyMats() will call getMaterials() from the model descriptor
     this._enemyMats = {};
 
-    // Friendly bot materials — tactical marine with PBR shading
-    this._botMat = {
-      // Matte olive-drab armour plates
-      armor: std(0x2a5c2a, { roughness: 0.85, metalness: 0.18 }),
-      // Slightly darker combat suit fabric
-      suit: std(0x1e4020, { roughness: 0.92, metalness: 0.0 }),
-      // Glowing holographic visor
-      visor: std(0x00ffcc, {
-        roughness: 0.05,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.82,
-        emissive: new THREE.Color(0x00ddaa),
-        emissiveIntensity: 1.2,
-      }),
-      // Accent / detail panels — slightly glossier
-      detail: std(0x3d7a3d, { roughness: 0.65, metalness: 0.25 }),
-    };
+    this._botMat = createMarineMaterials();
 
-    this._wMat = {
-      dark: std(0x1c1c1c, { roughness: 0.6, metalness: 0.55 }),
-      scope: new THREE.MeshStandardMaterial({
-        color: 0x1c1c1c,
-        roughness: 0.5,
-        metalness: 0.6,
-        side: THREE.DoubleSide,
-      }),
-      metal: std(0x38393b, { roughness: 0.45, metalness: 0.75 }),
-      bright: std(0x8c9098, { roughness: 0.3, metalness: 0.8 }),
-      steel: std(0xb0b8be, { roughness: 0.25, metalness: 0.85 }),
-      wood: std(0x5c3317, { roughness: 0.92, metalness: 0.0 }),
-      tan: std(0x8b7355, { roughness: 0.88, metalness: 0.05 }),
-      glass: new THREE.MeshStandardMaterial({
-        color: 0x334466,
-        roughness: 0.05,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.65,
-        side: THREE.DoubleSide,
-      }),
-      rubber: std(0x0f0f0f, { roughness: 0.98, metalness: 0.0 }),
-      red: bas(0xcc1100),
-      spent: std(0xb08840, { roughness: 0.3, metalness: 0.85 }),
-    };
+    // Only the base Weapon placeholder uses this palette.
+    this._wMat = { metal: gunMaterials().parkerized };
   }
 
   // ─────────────────────────────────────────────────────────────────

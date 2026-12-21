@@ -1,6 +1,22 @@
 import * as THREE from "three";
 import { GameConfig } from "../config/GameConfig.js";
-import { clamp } from "../utils/MathUtils.js";
+import { pbr } from "../models/textures.js";
+import { torchParts } from "./torch.js";
+
+/** Unit offsets to the four neighbouring tiles. */
+const FACES = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
+function scaleUVs(geometry, u, v) {
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
+  }
+}
 
 /**
  * MapRenderer — builds and manages the 3D map geometry and torch lights.
@@ -17,137 +33,17 @@ export class MapRenderer {
   }
 
   _buildMaterials() {
+    const wall = (recipe, color, extra = {}) =>
+      pbr(recipe, color, { size: 512, ...extra });
     this._wallMats = {
-      concrete: new THREE.MeshBasicMaterial({ map: this._wallTex("concrete") }),
-      brick: new THREE.MeshBasicMaterial({ map: this._wallTex("brick") }),
-      metal: new THREE.MeshBasicMaterial({ map: this._wallTex("metal") }),
-      stone: new THREE.MeshBasicMaterial({ map: this._wallTex("stone") }),
+      concrete: wall("concrete", 0x9a9a96, { bump: 1.2 }),
+      brick: wall("brick", 0xb59a8c, { bump: 1.6 }),
+      metal: wall("plate", 0x6c7884, { metalness: 0.35, bump: 1.4 }),
+      stone: wall("stone", 0x9c9684, { bump: 2 }),
     };
-    this._floorMat = new THREE.MeshBasicMaterial({ map: this._floorTex() });
-    this._ceilMat = new THREE.MeshBasicMaterial({ color: 0x1a1a28 });
-  }
-
-  _wallTex(type) {
-    const S = 256;
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = S;
-    const ctx = cv.getContext("2d");
-    const bases = {
-      concrete: "#5a5a5a",
-      brick: "#8b4513",
-      metal: "#445566",
-      stone: "#565548",
-    };
-    ctx.fillStyle = bases[type];
-    ctx.fillRect(0, 0, S, S);
-
-    if (type === "brick") {
-      const bh = 28,
-        bw = 56;
-      for (let row = 0; row < S / bh; row++) {
-        const off = (row % 2) * (bw / 2);
-        ctx.strokeStyle = "rgba(35,15,5,0.9)";
-        ctx.lineWidth = 3;
-        for (let col = -1; col <= S / bw + 1; col++) {
-          ctx.strokeRect(col * bw + off + 1.5, row * bh + 1.5, bw - 3, bh - 3);
-        }
-      }
-      ctx.globalCompositeOperation = "multiply";
-      for (let row = 0; row < S / bh; row++) {
-        const off = (row % 2) * (bw / 2);
-        for (let col = -1; col <= S / bw + 1; col++) {
-          const v = 0.8 + Math.random() * 0.4;
-          ctx.fillStyle = `rgba(${~~(255 * v)},${~~(150 * v)},${~~(80 * v)},0.5)`;
-          ctx.fillRect(col * bw + off + 2, row * bh + 2, bw - 4, bh - 4);
-        }
-      }
-      ctx.globalCompositeOperation = "source-over";
-    } else if (type === "concrete") {
-      ctx.strokeStyle = "rgba(0,0,0,0.18)";
-      ctx.lineWidth = 1;
-      for (let i = 0; i < 50; i++) {
-        ctx.beginPath();
-        ctx.moveTo(Math.random() * S, Math.random() * S);
-        ctx.lineTo(Math.random() * S, Math.random() * S);
-        ctx.stroke();
-      }
-    } else if (type === "metal") {
-      ctx.strokeStyle = "rgba(0,0,0,0.5)";
-      ctx.lineWidth = 2;
-      for (let y = 0; y <= S; y += 64) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(S, y);
-        ctx.stroke();
-      }
-      for (let x = 0; x <= S; x += 64) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, S);
-        ctx.stroke();
-      }
-      ctx.fillStyle = "rgba(180,190,210,0.7)";
-      for (let y = 32; y < S; y += 64) {
-        for (let x = 32; x < S; x += 64) {
-          ctx.beginPath();
-          ctx.arc(x, y, 4, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    } else if (type === "stone") {
-      ctx.strokeStyle = "rgba(20,18,10,0.9)";
-      ctx.lineWidth = 3;
-      for (let row = 0; row < 7; row++) {
-        const off = (row % 2) * 34;
-        for (let col = -1; col < 6; col++) {
-          ctx.strokeRect(col * 54 + off + 3, row * 40 + 3, 48, 34);
-        }
-      }
-    }
-
-    this._applyNoise(ctx, S, 22);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    return tex;
-  }
-
-  _floorTex() {
-    const S = 256;
-    const cv = document.createElement("canvas");
-    cv.width = cv.height = S;
-    const ctx = cv.getContext("2d");
-    ctx.fillStyle = "#2a2a28";
-    ctx.fillRect(0, 0, S, S);
-    const ts = 64;
-    ctx.strokeStyle = "rgba(0,0,0,0.65)";
-    ctx.lineWidth = 2;
-    for (let y = 0; y < S; y += ts) {
-      for (let x = 0; x < S; x += ts) {
-        ctx.strokeRect(x + 1, y + 1, ts - 2, ts - 2);
-      }
-    }
-    this._applyNoise(ctx, S, 16);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(4, 4);
-    return tex;
-  }
-
-  /**
-   * Add uniform per-pixel luminance noise to each RGB channel.
-   * @param {CanvasRenderingContext2D} ctx
-   * @param {number} S - Canvas side length in pixels
-   * @param {number} amount - Max noise magnitude (±amount/2)
-   */
-  _applyNoise(ctx, S, amount) {
-    const id = ctx.getImageData(0, 0, S, S);
-    for (let i = 0; i < id.data.length; i += 4) {
-      const n = (Math.random() - 0.5) * amount;
-      id.data[i] = clamp(id.data[i] + n, 0, 255);
-      id.data[i + 1] = clamp(id.data[i + 1] + n, 0, 255);
-      id.data[i + 2] = clamp(id.data[i + 2] + n, 0, 255);
-    }
-    ctx.putImageData(id, 0, 0);
+    this._floorMat = wall("flags", 0x6e6a62, { bump: 1.4 });
+    this._ceilMat = wall("concrete", 0x3c3c48);
+    this._torch = torchParts();
   }
 
   /**
@@ -167,20 +63,18 @@ export class MapRenderer {
     const typeNames = ["", "concrete", "brick", "metal", "stone"];
 
     // Floor
-    const floorMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(cols, rows),
-      this._floorMat,
-    );
+    const floorGeo = new THREE.PlaneGeometry(cols, rows);
+    scaleUVs(floorGeo, cols / 2, rows / 2);
+    const floorMesh = new THREE.Mesh(floorGeo, this._floorMat);
     floorMesh.rotation.x = -Math.PI / 2;
     floorMesh.position.set(cols / 2, 0, rows / 2);
     floorMesh.receiveShadow = true;
     this._mapGroup.add(floorMesh);
 
     // Ceiling
-    const ceilMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(cols, rows),
-      this._ceilMat,
-    );
+    const ceilGeo = new THREE.PlaneGeometry(cols, rows);
+    scaleUVs(ceilGeo, cols / 2, rows / 2);
+    const ceilMesh = new THREE.Mesh(ceilGeo, this._ceilMat);
     ceilMesh.rotation.x = Math.PI / 2;
     ceilMesh.position.set(cols / 2, WALL_H, rows / 2);
     this._mapGroup.add(ceilMesh);
@@ -208,18 +102,43 @@ export class MapRenderer {
       Math.round(walls.length * 0.03),
     );
     const palette = [0xff6600, 0xff4400, 0xff8800, 0xffaa00];
-    for (let i = 0; i < torchCount; i++) {
+    // Shuffle, then prefer walls with a face onto open floor for the sconce.
+    for (let i = 0; i < walls.length; i++) {
       const pick = i + Math.floor(Math.random() * (walls.length - i));
       [walls[i], walls[pick]] = [walls[pick], walls[i]];
-      const { col, row } = walls[i];
+    }
+    const openFace = ({ col, row }) =>
+      FACES.find(([dx, dz]) => map[row + dz]?.[col + dx] === 0);
+    const spots = [
+      ...walls.filter((w) => openFace(w)),
+      ...walls.filter((w) => !openFace(w)),
+    ];
+    for (let i = 0; i < torchCount; i++) {
+      const { col, row } = spots[i];
       const color = palette[Math.floor(Math.random() * palette.length)];
-      const light = new THREE.PointLight(color, 1.4, 5.5);
+      const light = new THREE.PointLight(color, 1.8, 6);
       light.position.set(col + 0.5, WALL_H * 0.6, row + 0.5);
+      const face = openFace(spots[i]);
+      if (face) {
+        const [dx, dz] = face;
+        light.position.x += dx * 0.68;
+        light.position.z += dz * 0.68;
+        const torch = this._torch.create();
+        torch.position.set(
+          col + 0.5 + dx * 0.5,
+          WALL_H * 0.5,
+          row + 0.5 + dz * 0.5,
+        );
+        torch.rotation.y = Math.atan2(dx, dz);
+        this._mapGroup.add(torch);
+      }
       this._scene.add(light);
-      this._wallLights.push({ light, base: 1.4 });
+      this._wallLights.push({ light, base: 1.8 });
     }
 
     const baseGeo = new THREE.BoxGeometry(1, WALL_H, 1);
+    // Side faces are WALL_H tall: repeat the texture instead of stretching it.
+    scaleUVs(baseGeo, 1, WALL_H);
     for (const [typeName, walls] of Object.entries(buckets)) {
       if (!walls.length) {
         continue;

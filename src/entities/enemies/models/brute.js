@@ -4,6 +4,7 @@
  */
 
 import * as THREE from "three";
+import { pbr } from "../../../models/textures.js";
 import { Brute } from "../Brute.js";
 import {
   EntityRegistry,
@@ -13,27 +14,21 @@ import {
 const config = {
   ...Brute.config,
   getMaterials() {
-    const std = (hex, extra = {}) =>
+    const glow = (color, emissiveIntensity) =>
       new THREE.MeshStandardMaterial({
-        color: hex,
-        roughness: 0.9,
-        metalness: 0.0,
-        ...extra,
+        color: 0x000000,
+        emissive: new THREE.Color(color),
+        emissiveIntensity,
+        roughness: 0.2,
       });
+    const hide = (roughness) =>
+      pbr("hide", 0xffffff, { vertexColors: true, roughness, bump: 0.55 });
     return {
-      // Thick hide — dark reddish-brown like dried blood over rock
-      body: std(0x5a2e10, { roughness: 0.93, metalness: 0.02 }),
-      // Head — slightly more olive-brown, scarred
-      head: std(0x6b3a1a, { roughness: 0.9, metalness: 0.0 }),
-      // Deep-set burning red eyes
-      eye: std(0xff3300, {
-        roughness: 0.15,
-        metalness: 0.0,
-        emissive: new THREE.Color(0xff1100),
-        emissiveIntensity: 2.2,
-      }),
-      // Bone-black horns and spinal ridge — hard chitinous surface
-      horn: std(0x0d0d0d, { roughness: 0.5, metalness: 0.15 }),
+      body: hide(0.85),
+      head: hide(0.8),
+      eye: glow(0xff2a08, 3),
+      horn: pbr("bone", 0xffffff, { vertexColors: true, roughness: 0.65 }),
+      bone: pbr("bone", 0xffffff, { vertexColors: true, roughness: 0.45 }),
     };
   },
 };

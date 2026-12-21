@@ -68,7 +68,7 @@ A browser-based first-person shooter (FPS) game inspired by classic titles like 
 ### Prerequisites
 - Modern web browser (Chrome, Firefox, Edge)
 - Local web server (for ES6 modules)
-- Node.js + Yarn (to build the 3D models)
+- Node.js + Yarn (only for tests and linting)
 
 ### Installation
 
@@ -78,17 +78,7 @@ git clone <repository-url>
 cd doom-fps
 ```
 
-2. Build the 3D models (required once, and after changing anything in `assets/models-src/`):
-```bash
-yarn install
-yarn build
-```
-Raw GLBs live in `assets/models-src/`; the build quantizes and
-meshopt-compresses the geometry (visually identical, ~55–60% smaller) and keeps
-textures untouched, writing the files the game loads to `assets/models/`
-(git-ignored). Use `yarn build:models --force` to rebuild all.
-
-3. Start a local server:
+2. Start a local server:
 
 **Python 3:**
 ```bash
@@ -104,7 +94,21 @@ npx http-server -p 8000
 - Install Live Server extension
 - Right-click `index.html` → "Open with Live Server"
 
-4. Open browser to `http://localhost:8000`
+3. Open browser to `http://localhost:8000`
+
+---
+
+## 🧱 3D Models
+
+All models and textures are generated in code at load time, so there is no model
+build step:
+
+- `src/models/` — shared hard-surface kit, organic sculpting and procedural PBR textures
+- `src/weapons/meshes/`, `src/entities/enemies/meshes/`, `src/entities/bots/marineMesh.js`,
+  `src/vehicles/models/abramsMesh.js` — the individual models
+
+The GLB files in `assets/models-src/` and `yarn build` are no longer used by the
+game.
 
 ---
 

@@ -28,8 +28,8 @@ export class BloodSystem {
       const size = 0.04 + Math.random() * 0.08 * intensity;
       const geo =
         Math.random() < 0.5
-          ? new THREE.SphereGeometry(size, 4, 4)
-          : new THREE.BoxGeometry(size, size * 0.4, size);
+          ? new THREE.IcosahedronGeometry(size * 0.7, 1)
+          : new THREE.IcosahedronGeometry(size * 0.55, 1).scale(1, 1.8, 1);
       const mat = Math.random() < 0.6 ? this._bloodMat : this._bloodDarkMat;
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { EnemyFactory } from "../entities/enemies/EnemyFactory.js";
 import { WeaponFactory } from "../weapons/WeaponFactory.js";
+import { applyStudioLook } from "./look.js";
 
 // MODEL_SETS entries are computed lazily via getters so they reflect the
 // EntityRegistry state after factories have been initialised.
@@ -49,7 +50,7 @@ export class MenuModelViewer {
 
     this.previewRoot = new THREE.Group();
     this.scene.add(this.previewRoot);
-    this.scene.add(new THREE.AmbientLight(0x807468, 2.1));
+    this.scene.add(new THREE.AmbientLight(0x807468, 0.7));
 
     const keyLight = new THREE.DirectionalLight(0xfff1da, 2.3);
     keyLight.position.set(2.5, 3.2, 4.5);
@@ -82,6 +83,7 @@ export class MenuModelViewer {
 
     if (this.renderer) {
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      applyStudioLook(this.renderer, this.scene, 0.6);
     }
 
     this._bindCanvasInteractions();
@@ -146,6 +148,14 @@ export class MenuModelViewer {
       return;
     }
 
+    // Enemy and weapon types only register on init, which otherwise waits for a
+    // game to start, so the lists would be empty on the title screen.
+    if (this.category === "enemies") {
+      await EnemyFactory.init();
+    } else if (this.category === "weapons") {
+      await WeaponFactory.init();
+    }
+
     const entries = this._currentEntries();
     if (!entries.length) {
       return;
@@ -173,7 +183,6 @@ export class MenuModelViewer {
 
   async _buildPreviewModel(type) {
     if (this.category === "weapons") {
-      await WeaponFactory.init();
       const weapon = await WeaponFactory.create(type);
       const model = this.rendererSource.createWeaponPreview(weapon);
       model.scale.setScalar(2.6);

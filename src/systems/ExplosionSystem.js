@@ -15,7 +15,7 @@ export class ExplosionSystem {
     const count = 20;
     for (let i = 0; i < count; i++) {
       const size = 0.08 + Math.random() * 0.18;
-      const geo = new THREE.SphereGeometry(size, 4, 4);
+      const geo = new THREE.IcosahedronGeometry(size, 1);
       const mat = new THREE.MeshBasicMaterial({
         color: i < count / 2 ? 0xff6600 : 0xffcc00,
         transparent: true,

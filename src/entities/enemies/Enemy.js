@@ -159,6 +159,10 @@ export class Enemy extends Entity {
       const intensity = Math.min(1, this.hitFlashTimer * 5);
       this.mesh.traverse((child) => {
         if (child.isMesh && child.material && child.material.emissive) {
+          const data = child.material.userData;
+          if (data && !data.baseEmissive) {
+            data.baseEmissive = child.material.emissive.clone();
+          }
           child.material.emissive.setRGB(intensity * 0.8, 0, 0);
         }
       });
@@ -166,7 +170,13 @@ export class Enemy extends Entity {
       this.hitFlashTimer = 0;
       this.mesh.traverse((child) => {
         if (child.isMesh && child.material && child.material.emissive) {
-          child.material.emissive.setRGB(0, 0, 0);
+          // Restore rather than zero, so glowing eyes stay lit.
+          const base = child.material.userData?.baseEmissive;
+          if (base) {
+            child.material.emissive.copy(base);
+          } else {
+            child.material.emissive.setRGB(0, 0, 0);
+          }
         }
       });
     }

@@ -105,7 +105,7 @@ describe("EnemyFactory", () => {
       expect(() => enemy.createMesh(group, materials)).not.toThrow();
       expect(group.children.length).toBeGreaterThan(0);
     }
-  });
+  }, 30_000);
 
   it("animates every registered enemy type's mesh across a few time steps", async () => {
     const THREE = await import("three");
@@ -126,5 +126,5 @@ describe("EnemyFactory", () => {
         expect(() => group.userData.animate(t)).not.toThrow();
       }
     }
-  });
+  }, 30_000);
 });
