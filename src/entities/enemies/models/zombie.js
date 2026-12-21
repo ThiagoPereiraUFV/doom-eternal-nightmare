@@ -4,6 +4,7 @@
  */
 
 import * as THREE from "three";
+import { pbr } from "../../../models/textures.js";
 import { Zombie } from "../Zombie.js";
 import {
   EntityRegistry,
@@ -13,27 +14,26 @@ import {
 const config = {
   ...Zombie.config,
   getMaterials() {
-    const std = (hex, extra = {}) =>
+    const glow = (color, emissiveIntensity) =>
       new THREE.MeshStandardMaterial({
-        color: hex,
-        roughness: 0.95,
-        metalness: 0.0,
-        ...extra,
+        color: 0x000000,
+        emissive: new THREE.Color(color),
+        emissiveIntensity,
+        roughness: 0.2,
       });
+    const skin = (roughness) =>
+      pbr("skin", 0xffffff, { vertexColors: true, roughness, bump: 0.6 });
     return {
-      // Decomposing flesh — mottled grey-green, extremely rough surface
-      body: std(0x3d4a2e, { roughness: 0.97, metalness: 0.0 }),
-      // Head slightly more pallid
-      head: std(0x4a5538, { roughness: 0.95, metalness: 0.0 }),
-      // Bloodshot glowing red eyes
-      eye: std(0xff1100, {
-        roughness: 0.3,
-        metalness: 0.0,
-        emissive: new THREE.Color(0xcc0000),
-        emissiveIntensity: 1.4,
+      body: skin(0.72),
+      head: skin(0.68),
+      cloth: pbr("fabric", 0xffffff, {
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        bump: 1.2,
       }),
-      // Exposed bone and dark necrotic tissue
-      horn: std(0x2a2318, { roughness: 0.9, metalness: 0.0 }),
+      eye: glow(0xc8d890, 1.1),
+      horn: pbr("bone", 0xffffff, { vertexColors: true, roughness: 0.6 }),
+      bone: pbr("bone", 0xffffff, { vertexColors: true, roughness: 0.5 }),
     };
   },
 };

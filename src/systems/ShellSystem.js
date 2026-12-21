@@ -11,12 +11,12 @@ export class ShellSystem {
     this._shells = [];
 
     this._shellMat = new THREE.MeshStandardMaterial({
-      color: 0xd4a020,
+      color: 0xd9ad52,
       roughness: 0.28,
       metalness: 0.88,
     });
     this._shellSpentMat = new THREE.MeshStandardMaterial({
-      color: 0x8a6010,
+      color: 0xa87c30,
       roughness: 0.38,
       metalness: 0.8,
     });
@@ -30,7 +30,21 @@ export class ShellSystem {
     const size = shellConfig.size || {};
     const r = size.radius ?? 0.011;
     const h = size.height ?? 0.04;
-    const geo = new THREE.CylinderGeometry(r, r * 0.85, h, 8);
+    // Cartridge case: rim, extractor groove, body and open mouth.
+    const geo = new THREE.LatheGeometry(
+      [
+        [0, -0.5],
+        [1, -0.5],
+        [1, -0.43],
+        [0.8, -0.41],
+        [0.8, -0.36],
+        [0.98, -0.32],
+        [0.93, 0.5],
+        [0.78, 0.5],
+        [0.78, 0.2],
+      ].map(([x, y]) => new THREE.Vector2(x * r, y * h)),
+      10,
+    );
 
     let mat;
     if (shellConfig.material instanceof THREE.Material) {

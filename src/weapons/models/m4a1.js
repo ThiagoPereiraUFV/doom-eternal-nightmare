@@ -1,17 +1,17 @@
 /**
  * M4A1 - Concrete Weapon Implementation
- * Suppressed tactical carbine rendered from a GLB asset instead of
- * procedural geometry: quieter report, small flash, tight spread.
+ * Suppressed tactical carbine: quieter report, small flash, tight spread.
  */
 
 import { Weapon } from "../Weapon.js";
-import { loadGLTF } from "../../utils/loadGLTF.js";
+import { buildM4a1 } from "../meshes/m4a1.js";
 import {
   EntityRegistry,
   ENTITY_CATEGORIES,
 } from "../../registry/EntityRegistry.js";
 
-const MODEL_URL = "assets/models/weapons/m4a1.glb";
+/** Scale (units per mm) and position of the muzzle-forward model in view. */
+const PLACEMENT = { scale: 0.001, at: [0, 0.006, 0.072] };
 
 const M4A1_CONFIG = {
   maxDistance: 60,
@@ -74,51 +74,22 @@ const M4A1_CONFIG = {
   render: {
     basePosition: [0.19, -0.155, -0.34],
     baseRotationY: -0.09,
-    adsOffset: [-0.19, 0.03, 0],
+    // Brings the holographic reticle onto the centre of the screen.
+    adsOffset: [-0.19, 0.077, 0],
     adsRotation: 0.0,
     adsFOV: 24,
     muzzleFlash: { intensity: 1.5 },
-    // The GLB is ~1.0 long with the muzzle on -Z and the bore at y≈0.06, much
-    // bulkier than the procedural guns; scale/offset fit it to the same rig.
-    modelScale: 0.6,
-    modelOffset: [0, -0.03, -0.25],
   },
 };
 
 export class M4A1 extends Weapon {
-  static _template = null;
-  static _loading = null;
-
   constructor() {
     super("M4A1", M4A1_CONFIG);
   }
 
-  /**
-   * Load the GLB once; every instance clones the cached scene.
-   * buildModel() is synchronous, so the factory awaits this before construction.
-   */
-  static preload() {
-    this._loading ??= loadGLTF(MODEL_URL)
-      .then((gltf) => {
-        this._template = gltf.scene;
-      })
-      .catch((error) => {
-        console.warn(`M4A1: failed to load ${MODEL_URL}`, error);
-      });
-    return this._loading;
-  }
-
-  buildModel(group, mat) {
-    const template = M4A1._template;
-    if (!template) {
-      super.buildModel(group, mat);
-      return;
-    }
-
-    const model = template.clone();
-    model.scale.setScalar(this.render.modelScale);
-    model.position.set(...this.render.modelOffset);
-    group.add(model);
+  /** Build the first-person mesh. */
+  buildModel(group) {
+    buildM4a1(group, PLACEMENT);
   }
 
   fire(context) {

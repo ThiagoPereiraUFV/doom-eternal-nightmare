@@ -2,13 +2,16 @@
  * PlasmaGun - Energy weapon
  * High penetration, sci-fi feel, moderate fire rate, no falloff damage
  */
-import * as THREE from "three";
 
 import { Weapon } from "../Weapon.js";
+import { buildPlasma } from "../meshes/plasma.js";
 import {
   EntityRegistry,
   ENTITY_CATEGORIES,
 } from "../../registry/EntityRegistry.js";
+
+/** Scale (units per mm) and position of the muzzle-forward model in view. */
+const PLACEMENT = { scale: 0.00112, at: [0, 0.004, 0.0528] };
 
 const PLASMA_CONFIG = {
   maxDistance: 60,
@@ -77,93 +80,9 @@ export class PlasmaGun extends Weapon {
     super("PLASMA", PLASMA_CONFIG);
   }
 
-  /**
-   * Build the plasma gun mesh.
-   * @param {Object} builder
-   */
-  buildModel(group, mat) {
-    this.g = group;
-    this.mat = mat;
-    this.addBox(0.09, 0.08, 0.38, mat.dark, 0, 0.004, 0.0);
-    this.addBox(
-      0.01,
-      0.068,
-      0.28,
-      new THREE.MeshLambertMaterial({ color: 0x001133 }),
-      -0.05,
-      0.004,
-      -0.04,
-    );
-    this.addBox(
-      0.01,
-      0.068,
-      0.28,
-      new THREE.MeshLambertMaterial({ color: 0x001133 }),
-      0.05,
-      0.004,
-      -0.04,
-    );
-    this.addCyl(0.03, 0.026, 0.2, mat.dark, 0, 0.004, -0.29, Math.PI / 2);
-    this.addCyl(0.034, 0.034, 0.02, mat.dark, 0, 0.004, -0.392, Math.PI / 2);
-    const plasmaRingMat = new THREE.MeshBasicMaterial({ color: 0x00aaff });
-    for (let ri = 0; ri < 4; ri++) {
-      this.addCyl(
-        0.036,
-        0.036,
-        0.006,
-        plasmaRingMat,
-        0,
-        0.004,
-        -0.2 - ri * 0.04,
-        Math.PI / 2,
-      );
-    }
-    this.addBox(
-      0.07,
-      0.06,
-      0.1,
-      new THREE.MeshLambertMaterial({ color: 0x003366 }),
-      0,
-      0.004,
-      0.06,
-    );
-    this.addCyl(
-      0.028,
-      0.028,
-      0.08,
-      new THREE.MeshLambertMaterial({ color: 0x0044aa }),
-      0,
-      0.004,
-      0.05,
-      0,
-    );
-    this.addBox(0.01, 0.012, 0.36, mat.metal, 0, 0.048, 0.0);
-    this.addBox(0.03, 0.014, 0.008, mat.metal, 0, 0.048, 0.168);
-    this.addBox(0.05, 0.11, 0.072, mat.rubber, 0, -0.072, 0.09, 0.16);
-    this.addBox(0.052, 0.01, 0.064, mat.dark, 0, -0.128, 0.088, 0.16);
-    this.addBox(0.058, 0.008, 0.084, mat.dark, 0, -0.046, 0.058);
-    this.addBox(
-      0.01,
-      0.026,
-      0.01,
-      new THREE.MeshBasicMaterial({ color: 0x0088ff }),
-      0,
-      -0.044,
-      0.05,
-    );
-    const ledMat = new THREE.MeshBasicMaterial({ color: 0x00ff88 });
-    this.addBox(0.004, 0.008, 0.008, ledMat, -0.046, 0.028, 0.1);
-    this.addBox(0.004, 0.008, 0.008, ledMat, -0.046, 0.028, 0.06);
-    this.addBox(0.004, 0.008, 0.008, ledMat, -0.046, 0.028, 0.02);
-    this.addBox(
-      0.004,
-      0.008,
-      0.008,
-      new THREE.MeshBasicMaterial({ color: 0xff4400 }),
-      -0.046,
-      0.028,
-      -0.02,
-    );
+  /** Build the first-person mesh. */
+  buildModel(group) {
+    buildPlasma(group, PLACEMENT);
   }
 
   fire(context) {

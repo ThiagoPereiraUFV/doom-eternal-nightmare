@@ -4,6 +4,7 @@
  */
 
 import * as THREE from "three";
+import { pbr } from "../../../models/textures.js";
 import { Ghost } from "../Ghost.js";
 import {
   EntityRegistry,
@@ -13,45 +14,28 @@ import {
 const config = {
   ...Ghost.config,
   getMaterials() {
-    const std = (hex, extra = {}) =>
+    const glow = (color, emissiveIntensity) =>
       new THREE.MeshStandardMaterial({
-        color: hex,
-        roughness: 0.15,
-        metalness: 0.0,
-        ...extra,
+        color: 0x000000,
+        emissive: new THREE.Color(color),
+        emissiveIntensity,
+        roughness: 0.2,
+      });
+    const ecto = (recipe, opacity, emissive, emissiveIntensity) =>
+      pbr(recipe, 0xffffff, {
+        vertexColors: true,
+        transparent: true,
+        opacity,
+        side: THREE.DoubleSide,
+        emissive: new THREE.Color(emissive),
+        emissiveIntensity,
       });
     return {
-      // Ethereal translucent form — inner cold-blue glow
-      body: std(0x4488bb, {
-        transparent: true,
-        opacity: 0.55,
-        roughness: 0.1,
-        emissive: new THREE.Color(0x1133aa),
-        emissiveIntensity: 0.6,
-      }),
-      // Slightly more opaque ecto-core
-      head: std(0x66aadd, {
-        transparent: true,
-        opacity: 0.7,
-        roughness: 0.08,
-        emissive: new THREE.Color(0x2244cc),
-        emissiveIntensity: 0.5,
-      }),
-      // Piercing cyan eyes — strong emissive
-      eye: std(0x00eeff, {
-        roughness: 0.05,
-        transparent: true,
-        opacity: 0.95,
-        emissive: new THREE.Color(0x00ccff),
-        emissiveIntensity: 2.5,
-      }),
-      // Wisps/tail segments — darkened ecto
-      horn: std(0x223344, {
-        transparent: true,
-        opacity: 0.5,
-        emissive: new THREE.Color(0x112233),
-        emissiveIntensity: 0.3,
-      }),
+      body: ecto("fabric", 0.74, 0x12406a, 0.55),
+      head: ecto("skin", 0.92, 0x1d5a70, 0.45),
+      eye: glow(0x39f2ff, 3.5),
+      horn: ecto("fabric", 0.4, 0x1a5080, 0.8),
+      bone: ecto("bone", 0.9, 0x3a7080, 0.5),
     };
   },
 };

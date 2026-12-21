@@ -1,30 +1,7 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import * as THREE from "three";
 import { MapRenderer } from "../../src/rendering/MapRenderer.js";
 import { GameConfig } from "../../src/config/GameConfig.js";
-
-// jsdom does not implement a 2D canvas backend, so MapRenderer's texture
-// painting (fillRect/strokeRect/etc.) needs a minimal fake context.
-function makeFakeContext2D(size) {
-  return {
-    fillStyle: "",
-    strokeStyle: "",
-    lineWidth: 1,
-    globalCompositeOperation: "source-over",
-    fillRect: vi.fn(),
-    strokeRect: vi.fn(),
-    beginPath: vi.fn(),
-    moveTo: vi.fn(),
-    lineTo: vi.fn(),
-    stroke: vi.fn(),
-    arc: vi.fn(),
-    fill: vi.fn(),
-    getImageData: vi.fn(() => ({
-      data: new Uint8ClampedArray(size * size * 4).fill(128),
-    })),
-    putImageData: vi.fn(),
-  };
-}
 
 function bigMap(size = 10) {
   const map = [];
@@ -42,17 +19,7 @@ function bigMap(size = 10) {
 }
 
 describe("MapRenderer", () => {
-  let originalGetContext;
-
-  beforeEach(() => {
-    originalGetContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function () {
-      return makeFakeContext2D(this.width || 256);
-    };
-  });
-
   afterEach(() => {
-    HTMLCanvasElement.prototype.getContext = originalGetContext;
     vi.restoreAllMocks();
   });
 
@@ -60,11 +27,11 @@ describe("MapRenderer", () => {
     const scene = new THREE.Scene();
     const mr = new MapRenderer(scene);
     expect(scene.children).toContain(mr._mapGroup);
-    expect(mr._wallMats.concrete).toBeInstanceOf(THREE.MeshBasicMaterial);
-    expect(mr._wallMats.brick).toBeInstanceOf(THREE.MeshBasicMaterial);
-    expect(mr._wallMats.metal).toBeInstanceOf(THREE.MeshBasicMaterial);
-    expect(mr._wallMats.stone).toBeInstanceOf(THREE.MeshBasicMaterial);
-    expect(mr._floorMat).toBeInstanceOf(THREE.MeshBasicMaterial);
+    expect(mr._wallMats.concrete).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(mr._wallMats.brick).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(mr._wallMats.metal).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(mr._wallMats.stone).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(mr._floorMat).toBeInstanceOf(THREE.MeshStandardMaterial);
   });
 
   it("build() populates the map group with floor, ceiling, and instanced walls", () => {
