@@ -11,7 +11,7 @@ import { boxUVs } from "./Kit.js";
 import { noise3 } from "./noise.js";
 
 /** Mesh coarseness: trades triangles for silhouette smoothness. */
-const DETAIL = 1.3;
+const DETAIL = 1.9;
 let coarseness = 1;
 
 /** Run `build` with every sculpt `factor` times coarser (for distant LODs). */

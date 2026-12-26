@@ -13,8 +13,8 @@ import { atDetail } from "../../../models/sculpt.js";
 const cache = new Map();
 
 /** Beyond this distance the coarser sculpt (about a quarter) is drawn. */
-const LOD_DISTANCE = 7;
-const LOD_COARSENESS = 2.2;
+const LOD_DISTANCE = 4;
+const LOD_COARSENESS = 2.3;
 
 /** Merge geometries after giving them a flat colour and box UVs. */
 export function solid(list, color = 0xffffff, tile = 0.12) {
