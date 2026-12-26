@@ -1,7 +1,12 @@
 import * as THREE from "three";
 import { GameConfig } from "../config/GameConfig.js";
-import { pbr } from "../models/textures.js";
+import { surface } from "../models/textures.js";
 import { torchParts } from "./torch.js";
+
+/** Torch lights shaded at once. Every extra one costs on every pixel. */
+const ACTIVE_TORCHES = 5;
+/** Distance over which the farthest lit torch fades before it is switched off. */
+const TORCH_FADE = 2;
 
 /** Unit offsets to the four neighbouring tiles. */
 const FACES = [
@@ -33,15 +38,20 @@ export class MapRenderer {
   }
 
   _buildMaterials() {
-    const wall = (recipe, color, extra = {}) =>
-      pbr(recipe, color, { size: 512, ...extra });
+    // Walls, floor and ceiling fill the screen, so they use diffuse-only
+    // lighting; the detail is in the colour texture.
+    const wall = (recipe, color) =>
+      new THREE.MeshLambertMaterial({
+        color,
+        map: surface(recipe, 512).map,
+      });
     this._wallMats = {
-      concrete: wall("concrete", 0x9a9a96, { bump: 1.2 }),
-      brick: wall("brick", 0xb59a8c, { bump: 1.6 }),
-      metal: wall("plate", 0x6c7884, { metalness: 0.35, bump: 1.4 }),
-      stone: wall("stone", 0x9c9684, { bump: 2 }),
+      concrete: wall("concrete", 0x9a9a96),
+      brick: wall("brick", 0xb59a8c),
+      metal: wall("plate", 0x6c7884),
+      stone: wall("stone", 0x9c9684),
     };
-    this._floorMat = wall("flags", 0x6e6a62, { bump: 1.4 });
+    this._floorMat = wall("flags", 0x6e6a62);
     this._ceilMat = wall("concrete", 0x3c3c48);
     this._torch = torchParts();
   }
@@ -161,14 +171,30 @@ export class MapRenderer {
   }
 
   /**
-   * Flicker torch lights. Call every frame with current time in seconds.
-   * @param {number} t
+   * Flicker torch lights and light only those nearest the viewer. The number of
+   * visible lights stays constant, so shaders are never recompiled mid-game.
+   * @param {number} t - time in seconds
+   * @param {number} [x] - viewer world X
+   * @param {number} [z] - viewer world Z
    */
-  updateLights(t) {
-    for (const { light, base } of this._wallLights) {
-      light.intensity =
-        base +
+  updateLights(t, x = 0, z = 0) {
+    const ranked = this._wallLights
+      .map((torch) => ({
+        torch,
+        distance: Math.hypot(
+          torch.light.position.x - x,
+          torch.light.position.z - z,
+        ),
+      }))
+      .sort((a, b) => a.distance - b.distance);
+    const cutoff = ranked[ACTIVE_TORCHES]?.distance ?? Infinity;
+
+    ranked.forEach(({ torch: { light, base }, distance }, i) => {
+      light.visible = i < ACTIVE_TORCHES;
+      const fade = Math.min(1, (cutoff - distance) / TORCH_FADE);
+      const flicker =
         Math.sin(t * 7 + light.position.x * 17 + light.position.z * 5) * 0.35;
-    }
+      light.intensity = (base + flicker) * Math.max(0, fade);
+    });
   }
 }

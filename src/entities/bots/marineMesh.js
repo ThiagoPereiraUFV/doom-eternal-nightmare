@@ -348,8 +348,12 @@ export function buildMarine(group, mat) {
     upper.position.y = Math.abs(swing) * 0.012;
   };
 
-  // Tiny light above the head so allies are visible in dark areas.
-  const indicator = new THREE.PointLight(0x00ff88, 0.6, 1.5);
+  // Small beacon above the head so allies are easy to spot in dark areas. A
+  // glowing mesh rather than a light, which would cost on every pixel.
+  const indicator = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.035),
+    new THREE.MeshBasicMaterial({ color: 0x00ff88 }),
+  );
   indicator.position.set(0, 1.4, 0);
   group.add(indicator);
 }

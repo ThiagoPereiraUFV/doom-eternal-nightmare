@@ -27,11 +27,11 @@ describe("MapRenderer", () => {
     const scene = new THREE.Scene();
     const mr = new MapRenderer(scene);
     expect(scene.children).toContain(mr._mapGroup);
-    expect(mr._wallMats.concrete).toBeInstanceOf(THREE.MeshStandardMaterial);
-    expect(mr._wallMats.brick).toBeInstanceOf(THREE.MeshStandardMaterial);
-    expect(mr._wallMats.metal).toBeInstanceOf(THREE.MeshStandardMaterial);
-    expect(mr._wallMats.stone).toBeInstanceOf(THREE.MeshStandardMaterial);
-    expect(mr._floorMat).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(mr._wallMats.concrete).toBeInstanceOf(THREE.MeshLambertMaterial);
+    expect(mr._wallMats.brick).toBeInstanceOf(THREE.MeshLambertMaterial);
+    expect(mr._wallMats.metal).toBeInstanceOf(THREE.MeshLambertMaterial);
+    expect(mr._wallMats.stone).toBeInstanceOf(THREE.MeshLambertMaterial);
+    expect(mr._floorMat).toBeInstanceOf(THREE.MeshLambertMaterial);
   });
 
   it("build() populates the map group with floor, ceiling, and instanced walls", () => {
@@ -60,6 +60,17 @@ describe("MapRenderer", () => {
     expect(() => mr.updateLights(1.5)).not.toThrow();
     const light = mr._wallLights[0];
     expect(light.light.intensity).not.toBe(light.base);
+  });
+
+  it("lights only the torches nearest the viewer", () => {
+    const mr = new MapRenderer(new THREE.Scene());
+    mr.build(bigMap(60));
+    const { position } = mr._wallLights[3].light;
+    mr.updateLights(0, position.x, position.z);
+    const lit = mr._wallLights.filter(({ light }) => light.visible);
+    expect(lit.length).toBe(5);
+    expect(mr._wallLights[3].light.visible).toBe(true);
+    expect(mr._wallLights[3].light.intensity).toBeGreaterThan(0);
   });
 
   it("puts torches on 3% of wall tiles", () => {

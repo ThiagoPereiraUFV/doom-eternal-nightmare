@@ -9,6 +9,11 @@ export class ExplosionSystem {
   constructor(scene) {
     this._scene = scene;
     this._explosionParticles = [];
+    // One flash light kept in the scene: adding or removing a light makes
+    // every lit shader recompile, which stalls the frame.
+    this._flash = new THREE.PointLight(0xff8800, 0, 12);
+    this._flashTimer = null;
+    scene.add(this._flash);
   }
 
   spawnExplosion(wx, wy) {
@@ -43,10 +48,10 @@ export class ExplosionSystem {
       });
     }
     // Large flash point light
-    const flash = new THREE.PointLight(0xff8800, 8, 12);
-    flash.position.set(wx, 0.5, wy);
-    this._scene.add(flash);
-    setTimeout(() => this._scene.remove(flash), 200);
+    this._flash.position.set(wx, 0.5, wy);
+    this._flash.intensity = 8;
+    clearTimeout(this._flashTimer);
+    this._flashTimer = setTimeout(() => (this._flash.intensity = 0), 200);
   }
 
   /** @param {number} dt */

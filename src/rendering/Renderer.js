@@ -14,6 +14,7 @@ import {
   EntityRegistry,
   ENTITY_CATEGORIES,
 } from "../registry/EntityRegistry.js";
+import { RayCaster } from "../map/RayCaster.js";
 import { FriendlyBot } from "../entities/bots/FriendlyBot.js";
 import { createMarineMaterials } from "../entities/bots/marineMesh.js";
 import { gunMaterials } from "../models/gunMaterials.js";
@@ -26,6 +27,9 @@ import { DeathAnimationSystem } from "../systems/DeathAnimationSystem.js";
 
 /** Lit surfaces need more fill than the difficulty presets were tuned for. */
 const AMBIENT_GAIN = 4.5;
+
+/** Widest an enemy or marine gets either side of its position, in tiles. */
+const BODY_HALF_WIDTH = 0.45;
 
 export class Renderer {
   constructor(canvas, _weaponCanvas, _resourceManager) {
@@ -40,7 +44,7 @@ export class Renderer {
       powerPreference: "high-performance",
     });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     this.renderer.shadowMap.enabled = false;
 
     // ─── Main Scene ───────────────────────────────────────────────
@@ -384,6 +388,41 @@ export class Renderer {
     }
   }
 
+  /**
+   * Hide entities that walls block from view, so their meshes are not drawn.
+   * Sight is tested to the centre and both edges of each body, so one peeking
+   * round a corner stays visible.
+   * @param {Array<{x: number, y: number, mesh: THREE.Object3D}>} entities
+   * @param {number[][]} [map]
+   */
+  _cullHidden(entities, map) {
+    const { x, z } = this.camera.position;
+    const inOpen = map?.[Math.floor(z)]?.[Math.floor(x)] === 0;
+    for (const entity of entities) {
+      if (!entity.mesh) {
+        continue;
+      }
+      const dx = entity.x - x;
+      const dy = entity.y - z;
+      const length = Math.hypot(dx, dy);
+      // Sideways offset of half a body width, across the line of sight.
+      const sx = (-dy / length) * BODY_HALF_WIDTH;
+      const sy = (dx / length) * BODY_HALF_WIDTH;
+      entity.mesh.visible =
+        !inOpen ||
+        length < 2 ||
+        [0, 1, -1].some((side) =>
+          RayCaster.hasLineOfSight(
+            x,
+            z,
+            entity.x + sx * side,
+            entity.y + sy * side,
+            map,
+          ),
+        );
+    }
+  }
+
   _updateEnemyMeshes(enemies, t) {
     this._updateEntityMeshes(
       enemies,
@@ -491,6 +530,8 @@ export class Renderer {
 
     this._updateEnemyMeshes(enemies, t);
     this._updateBotMeshes(bots, t);
+    this._cullHidden(enemies, map);
+    this._cullHidden(bots, map);
     this._updateEntityMeshes(
       vehicles,
       this.vehiclesGroup,
@@ -507,7 +548,11 @@ export class Renderer {
     this.deathSystem.update(t);
 
     // Flicker torch lights
-    this.mapRenderer.updateLights(t);
+    this.mapRenderer.updateLights(
+      t,
+      this.camera.position.x,
+      this.camera.position.z,
+    );
 
     // Main world render
     this.renderer.render(this.scene, this.camera);
