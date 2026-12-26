@@ -53,8 +53,11 @@ describe("MapGenerator.generate", () => {
       fillRatio: 0,
       smoothIterations: 0,
     });
-    // Interior cells (excluding forced border) should be floor.
-    expect(map[10][10]).toBe(0);
+    // Interior cells (excluding forced border) should be floor, apart from the
+    // few pillars placed at random, so no single tile can be relied on.
+    const interior = map.slice(1, -1).flatMap((row) => row.slice(1, -1));
+    const open = interior.filter((tile) => tile === 0).length;
+    expect(open / interior.length).toBeGreaterThan(0.9);
   });
 });
 
