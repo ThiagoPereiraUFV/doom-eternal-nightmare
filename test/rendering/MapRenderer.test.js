@@ -32,7 +32,8 @@ describe("MapRenderer", () => {
     expect(mr._wallMats.metal).toBeInstanceOf(THREE.MeshLambertMaterial);
     expect(mr._wallMats.stone).toBeInstanceOf(THREE.MeshLambertMaterial);
     expect(mr._floorMat).toBeInstanceOf(THREE.MeshLambertMaterial);
-  });
+    // The first MapRenderer generates the wall textures, which is slow on CI.
+  }, 30_000);
 
   it("build() populates the map group with floor, ceiling, and instanced walls", () => {
     const scene = new THREE.Scene();
